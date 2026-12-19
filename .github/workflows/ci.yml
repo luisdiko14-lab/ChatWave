@@ -1,0 +1,25 @@
+name: ChatWave CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-and-web-checks:
+    name: Backend and web syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python backend
+        run: python -m compileall -q backend/app
+      - name: Check JavaScript syntax
+        run: node --check web/app.js
