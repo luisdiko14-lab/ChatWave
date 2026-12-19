@@ -116,6 +116,8 @@ def update_my_profile(
     changes = body.model_dump(exclude_unset=True)
     if not changes:
         raise HTTPException(status_code=400, detail="Provide at least one profile field to update.")
+    if ("display_name" in changes and changes["display_name"] is None) or ("bio" in changes and changes["bio"] is None):
+        raise HTTPException(status_code=422, detail="display_name and bio cannot be null.")
     fields = list(changes)
     assignments = ", ".join(f"{field} = ?" for field in fields)
     values = [changes[field] for field in fields]
