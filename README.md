@@ -4,41 +4,81 @@ Neon-dark messaging app for Android and Web.
 
 ## Stack
 - Android: Kotlin + Jetpack Compose
-- Web: HTML, CSS and JavaScript
+- Web: JavaScript
 - Backend: Python FastAPI + WebSockets
+- Phase 2 database: SQLite with versioned SQL migrations
+- Authentication: Email/password, Argon2 password hashing, signed JWT access tokens
 
-## Starter features
-- FastAPI health endpoint and room-based WebSocket broadcast prototype
-- Neon-dark web chat shell connected to the WebSocket endpoint
-- Native Android Compose starter screen
+## Current foundation
+- Neon-dark web chat shell and Android Compose starter
+- FastAPI health endpoint and temporary in-memory WebSocket demo
+- SQLite migration runner and user accounts
+- Registration, login, authenticated profile read/update endpoints
+- Automated API tests and GitHub Actions syntax/test checks
 
 ## Run the backend
+From the repository root:
+
 ```bash
 cd backend
 python -m venv .venv
 # Windows: .venv\\Scripts\\activate
 # macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
+```
+
+Set a private signing secret before running. Generate one with:
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+Copy `.env.example` to `.env` and set `CHATWAVE_SECRET_KEY`. Export the variables in your shell or use a local dotenv loader (not included by default). Never commit your real `.env` file or secret.
+
+Start the API:
+```bash
 uvicorn app.main:app --reload
 ```
 API docs: http://127.0.0.1:8000/docs
 
-## Run the web client
-Serve the `web` folder with a static web server and open its index page.
-Change `WS_URL` in `web/app.js` if your backend is not at localhost:8000.
+The SQLite database defaults to `backend/chatwave.db`. Migrations in `backend/app/migrations` are applied automatically at API startup and tracked in `schema_migrations`.
 
-## Android
-Open the `android` folder in Android Studio and sync Gradle.
+## Authentication API
 
-## Security and limitations
-This is a development scaffold, not a production messaging service. WebSocket rooms are in-memory and unauthenticated; messages are not persisted; media upload, push notifications, calls, stories, and end-to-end encryption are not implemented yet. Do not send private information through this prototype.
+- `POST /auth/register` — JSON: `email`, `password`, `display_name`; creates an account and returns a bearer access token.
+- `POST /auth/login` — JSON: `email`, `password`; returns a bearer access token.
+- `GET /users/me` — authenticated profile read.
+- `PATCH /users/me` — authenticated profile update; supports `display_name`, `bio`, and `avatar_url`.
+- `GET /health` — service health.
+
+Passwords must be 12–128 characters. Passwords are hashed with Argon2; the API never returns password hashes. Access tokens expire after 30 minutes by default. Configure with `CHATWAVE_ACCESS_TOKEN_MINUTES`.
+
+Example registration:
+```bash
+curl -X POST http://127.0.0.1:8000/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"you@example.com","password":"a-long-unique-password","display_name":"Your Name"}'
+```
+
+Pass the returned token as `Authorization: Bearer YOUR_TOKEN` when calling profile endpoints.
+
+## Tests
+```bash
+cd backend
+pip install -r requirements-dev.txt
+pytest -q
+```
+
+## Security notes
+- Set a strong, private `CHATWAVE_SECRET_KEY`; production mode refuses to start without it.
+- Configure `CHATWAVE_CORS_ORIGINS` to the exact deployed web origins.
+- The current WebSocket room demo is still unauthenticated, in-memory, and not private. Do not use it for real messages.
+- Add HTTPS, rate limiting, abuse controls, secret management, backups, and security review before public deployment.
+- End-to-end encryption, persistent chat messages, media storage, push notifications, and WebRTC calls are not implemented yet. JWT authentication alone is not end-to-end encryption.
 
 ## Roadmap
-1. Authentication, profiles and device sessions
-2. PostgreSQL persistence and message history
-3. Authorized private and group messaging
-4. Media uploads and voice notes
-5. Push notifications and online presence
-6. WebRTC voice/video calls
-7. Stories and reactions
-8. Audited end-to-end encryption with per-device keys
+1. Authentication, profiles and device sessions (Phase 2 foundation)
+2. Persistent private/group conversations and message authorization
+3. Media uploads and voice notes
+4. Push notifications and online presence
+5. WebRTC voice/video calls
+6. Stories and reactions
+7. Audited end-to-end encryption with per-device keys
