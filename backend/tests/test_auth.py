@@ -58,6 +58,16 @@ def test_authentication_is_required(client):
     assert client.get("/users/me").status_code == 401
 
 
+def test_profile_rejects_null_required_fields(client):
+    created = client.post("/auth/register", json={
+        "email": "profile@example.com",
+        "password": "another-long-password",
+        "display_name": "Profile",
+    }).json()
+    headers = {"Authorization": f"Bearer {created['access_token']}"}
+    assert client.patch("/users/me", headers=headers, json={"display_name": None}).status_code == 422
+
+
 def test_password_policy(client):
     weak = client.post("/auth/register", json={
         "email": "weak@example.com", "password": "short", "display_name": "Weak"
