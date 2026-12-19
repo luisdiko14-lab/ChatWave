@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   backend-and-web-checks:
-    name: Backend and web syntax
+    name: Backend tests and web syntax
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -19,7 +19,16 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Compile Python backend
-        run: python -m compileall -q backend/app
+      - name: Install backend test dependencies
+        working-directory: backend
+        run: python -m pip install -r requirements-dev.txt
+      - name: Compile backend
+        working-directory: backend
+        run: python -m compileall -q app tests
+      - name: Run authentication tests
+        working-directory: backend
+        env:
+          CHATWAVE_SECRET_KEY: ci-only-test-secret-not-for-production
+        run: pytest -q
       - name: Check JavaScript syntax
         run: node --check web/app.js
