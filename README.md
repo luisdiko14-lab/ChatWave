@@ -64,7 +64,7 @@ Pass the returned token as `Authorization: Bearer YOUR_TOKEN` when calling profi
 ```bash
 cd backend
 pip install -r requirements-dev.txt
-pytest -q
+python -m pytest -q
 ```
 
 ## Security notes
