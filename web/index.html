@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b16"><title>ChatWave — Connect in a heartbeat</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="app-shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">〰</span><span>ChatWave</span></div>
+    <p class="eyebrow">YOUR SPACE</p>
+    <button class="room active"><span class="avatar violet">CW</span><span><b>Welcome room</b><small>Development demo</small></span><i></i></button>
+    <div class="sidebar-note">Your conversations will appear here.</div>
+    <div class="profile"><span class="avatar cyan">Y</span><span><b>You</b><small>Local preview</small></span><span class="online-dot"></span></div>
+  </aside>
+  <section class="chat-panel">
+    <header class="chat-header"><div><p class="eyebrow">CHAT ROOM</p><h1>Welcome room <span class="live-pill">● LIVE DEMO</span></h1><p class="subline">A first glimpse of your ChatWave space.</p></div><button class="icon-button" aria-label="More options">•••</button></header>
+    <div id="messages" class="messages"><div class="welcome-card"><div class="welcome-icon">✦</div><h2>Your next conversation starts here.</h2><p>Send a message to test the live WebSocket demo.</p></div></div>
+    <form id="composer" class="composer"><button type="button" class="attach" title="Media upload coming soon">＋</button><input id="messageInput" maxlength="4000" autocomplete="off" placeholder="Write a message..." aria-label="Message"><button class="send-button" type="submit">Send <span>↗</span></button></form>
+    <p id="connection" class="connection">Connecting to the development server…</p>
+  </section>
+</main><script src="app.js"></script>
+</body></html>
