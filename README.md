@@ -27,15 +27,16 @@ python -m venv .venv
 pip install -r requirements-dev.txt
 ```
 
-Set a private signing secret before running. Generate one with:
+Copy the example environment file and generate a private signing secret:
 ```bash
+cp .env.example .env
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
-Copy `.env.example` to `.env` and set `CHATWAVE_SECRET_KEY`. Export the variables in your shell or use a local dotenv loader (not included by default). Never commit your real `.env` file or secret.
+Paste the generated value into `CHATWAVE_SECRET_KEY` in `.env`. Never commit your real `.env` file or secret.
 
-Start the API:
+Start the API (Uvicorn loads the local environment file):
 ```bash
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --env-file .env
 ```
 API docs: http://127.0.0.1:8000/docs
 
