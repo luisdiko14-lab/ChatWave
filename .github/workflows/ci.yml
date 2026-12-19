@@ -29,6 +29,6 @@ jobs:
         working-directory: backend
         env:
           CHATWAVE_SECRET_KEY: ci-only-test-secret-not-for-production
-        run: pytest -q
+        run: python -m pytest -q
       - name: Check JavaScript syntax
         run: node --check web/app.js
