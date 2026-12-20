@@ -10,7 +10,7 @@ DB_PATH = Path(os.getenv("CHATWAVE_DATABASE_PATH", str(BASE_DIR.parent / "chatwa
 
 def get_connection() -> sqlite3.Connection:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(DB_PATH, timeout=15)
+    connection = sqlite3.connect(DB_PATH, timeout=15, check_same_thread=False)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA busy_timeout = 15000")
