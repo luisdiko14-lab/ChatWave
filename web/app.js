@@ -4,6 +4,7 @@
   let token = localStorage.getItem("chatwave_token");
   let me = null, activeConversation = null, socket = null, reconnectTimer = null;
   let registering = false;
+  const waveAiHistory = [];
   const renderedMessageIds = new Set();
   const authPanel = $("#authPanel"), chatView = $("#chatView");
   const messages = $("#messages"), input = $("#messageInput"), connection = $("#connection");
@@ -54,19 +55,21 @@
     if (socket) { socket.close(); socket = null; }
     clearTimeout(reconnectTimer);
     authPanel.hidden = false; chatView.hidden = true;
-    $("#logout").hidden = true;
+    $("#logout").hidden = true; $("#waveAiOpen").hidden = true;
     $("#profileName").textContent = "Not signed in";
     $("#profileEmail").textContent = "Create an account or sign in";
     if (show) setAuthMode(false);
   }
   $("#logout").addEventListener("click", () => logout());
+  $("#waveAiOpen").addEventListener("click", () => $("#waveAiDialog").showModal());
+  $("#closeWaveAI").addEventListener("click", () => $("#waveAiDialog").close());
   function showNewChatDialog() { $("#newChatError").textContent = ""; $("#newChatDialog").showModal(); }
   $("#newChat").addEventListener("click", showNewChatDialog);
   $("#mobileNewChat").addEventListener("click", showNewChatDialog);
   $("#cancelNewChat").addEventListener("click", () => $("#newChatDialog").close());
 
   async function enterChat() {
-    authPanel.hidden = true; chatView.hidden = false; $("#logout").hidden = false;
+    authPanel.hidden = true; chatView.hidden = false; $("#logout").hidden = false; $("#waveAiOpen").hidden = false;
     $("#profileName").textContent = me.display_name;
     $("#profileEmail").textContent = me.email;
     $("#profileAvatar").textContent = me.display_name.slice(0, 1).toUpperCase();
@@ -138,6 +141,39 @@
     });
     ws.addEventListener("error", () => { $("#socketStatus").textContent = "Offline"; connection.textContent = "Live updates unavailable. Sending still uses the API."; });
   }
+  function addWaveAiBubble(role, text) {
+    const bubble = document.createElement("div");
+    bubble.className = "wave-ai-bubble " + role;
+    bubble.textContent = text;
+    $("#waveAiMessages").append(bubble);
+    $("#waveAiMessages").scrollTop = $("#waveAiMessages").scrollHeight;
+    return bubble;
+  }
+  $("#waveAiForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const prompt = $("#waveAiInput").value.trim();
+    if (!prompt || !token) return;
+    $("#waveAiInput").value = "";
+    waveAiHistory.push({ role: "user", content: prompt });
+    addWaveAiBubble("user", prompt);
+    const pending = addWaveAiBubble("assistant", "Thinking…");
+    $("#waveAiSend").disabled = true;
+    $("#waveAiStatus").textContent = "Wave AI is thinking…";
+    try {
+      const result = await request("/ai/chat", {
+        method: "POST",
+        body: JSON.stringify({ messages: waveAiHistory.slice(-20) })
+      });
+      pending.textContent = result.answer;
+      waveAiHistory.push({ role: "assistant", content: result.answer });
+      $("#waveAiStatus").textContent = "Powered by " + result.model;
+    } catch (error) {
+      pending.textContent = error.message;
+      pending.classList.add("error");
+      waveAiHistory.pop();
+      $("#waveAiStatus").textContent = "Wave AI request failed.";
+    } finally { $("#waveAiSend").disabled = false; $("#waveAiInput").focus(); }
+  });
   $("#composer").addEventListener("submit", async (event) => {
     event.preventDefault();
     const body = input.value.trim();
