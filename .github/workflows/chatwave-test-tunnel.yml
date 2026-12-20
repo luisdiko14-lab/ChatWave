@@ -1,0 +1,145 @@
+name: ChatWave Test + tunnl.gg Preview
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: chatwave-test-tunnel-\${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    name: Backend tests and frontend checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.txt
+      - name: Install dependencies
+        run: python -m pip install -r backend/requirements-dev.txt
+      - name: Compile backend and tests
+        run: python -m compileall -q backend/app backend/tests
+      - name: Run API and messaging tests
+        env:
+          CHATWAVE_SECRET_KEY: ci-only-secret-not-for-production
+        run: cd backend && python -m pytest -q
+      - name: Check web JavaScript
+        run: node --check web/app.js
+      - name: Check required files
+        run: |
+          test -s web/index.html
+          test -s web/style.css
+          test -s web/app.js
+          test -s backend/app/main.py
+
+  preview:
+    name: Start protected tunnl.gg preview
+    if: github.event_name == 'workflow_dispatch'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install app and Nginx
+        run: |
+          python -m pip install -r backend/requirements.txt
+          sudo apt-get update
+          sudo apt-get install -y nginx openssh-client curl
+      - name: Configure reverse proxy
+        run: |
+          sudo rm -f /etc/nginx/sites-enabled/default
+          sudo tee /etc/nginx/sites-available/chatwave > /dev/null <<'NGINX'
+          server {
+              listen 8080;
+              server_name _;
+              root \${{ github.workspace }}/web;
+              index index.html;
+              client_max_body_size 64m;
+              location /ws/ {
+                  proxy_pass http://127.0.0.1:8000;
+                  proxy_http_version 1.1;
+                  proxy_set_header Upgrade $http_upgrade;
+                  proxy_set_header Connection "upgrade";
+                  proxy_set_header Host $host;
+                  proxy_read_timeout 7200s;
+              }
+              location ~ ^/(auth|users|conversations|messages|health)(/|$) {
+                  proxy_pass http://127.0.0.1:8000;
+                  proxy_set_header Host $host;
+                  proxy_set_header X-Forwarded-Proto $scheme;
+                  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+              }
+              location / {
+                  try_files $uri $uri/ /index.html;
+              }
+          }
+          NGINX
+          sudo ln -s /etc/nginx/sites-available/chatwave /etc/nginx/sites-enabled/chatwave
+          sudo nginx -t
+          sudo systemctl restart nginx
+      - name: Start ChatWave API
+        env:
+          CHATWAVE_SECRET_KEY: \${{ secrets.CHATWAVE_SECRET_KEY || 'temporary-preview-only-secret-change-me' }}
+          CHATWAVE_DB_PATH: /tmp/chatwave-preview.sqlite3
+        run: |
+          cd backend
+          nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/chatwave-api.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8000/health; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/chatwave-api.log
+          exit 1
+      - name: Verify local app and API
+        run: |
+          curl --fail --silent http://127.0.0.1:8080/health
+          test "$(curl --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/)" = "200"
+      - name: Open tunnl.gg HTTPS tunnel
+        env:
+          TUNNEL_PASSWORD: \${{ secrets.TUNNLGG_PREVIEW_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' 'proxy.tunnl.gg ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN3HFkIcqgWI6Sa1E31KiUbcfcrX/5MZl4LnaQnUYL8K' > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+          if [ -z "\${TUNNEL_PASSWORD:-}" ]; then TUNNEL_PASSWORD="$(openssl rand -hex 18)"; fi
+          ssh -n -T -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes \
+            -R 80:localhost:8080 proxy.tunnl.gg \
+            "auth=chatwave:\${TUNNEL_PASSWORD}" output=json > /tmp/tunnl.jsonl 2>&1 &
+          echo $! > /tmp/tunnl.pid
+          for attempt in $(seq 1 90); do
+            if grep -q '"event":"tunnel"' /tmp/tunnl.jsonl; then
+              URL="$(grep '"event":"tunnel"' /tmp/tunnl.jsonl | head -n 1 | python -c 'import json,sys; print(json.load(sys.stdin)["url"])')"
+              echo "CHATWAVE_PREVIEW_URL=$URL" >> "$GITHUB_ENV"
+              echo "::notice title=ChatWave preview::$URL"
+              echo "Preview URL: $URL"
+              echo "Username: chatwave"
+              echo "Password: $TUNNEL_PASSWORD"
+              break
+            fi
+            if ! kill -0 "$(cat /tmp/tunnl.pid)" 2>/dev/null; then cat /tmp/tunnl.jsonl; exit 1; fi
+            sleep 2
+          done
+          test -n "\${URL:-}" || { cat /tmp/tunnl.jsonl; exit 1; }
+      - name: Keep preview alive and monitor tunnel
+        run: |
+          echo "Preview: $CHATWAVE_PREVIEW_URL"
+          echo "Temporary protected demo, not production hosting."
+          for minute in $(seq 1 175); do
+            if ! kill -0 "$(cat /tmp/tunnl.pid)" 2>/dev/null; then cat /tmp/tunnl.jsonl; exit 1; fi
+            sleep 60
+          done
+      - name: Show service logs
+        if: always()
+        run: |
+          tail -n 100 /tmp/chatwave-api.log || true
+          tail -n 100 /tmp/tunnl.jsonl || true
