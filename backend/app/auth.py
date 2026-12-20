@@ -146,7 +146,7 @@ def list_users(
     term = q.strip().lower()
     if len(term) < 2:
         return []
-    pattern = "%" + term.replace("%", "\\%").replace("_", "\\_") + "%"
+    pattern = "%" + term + "%"
     rows = connection.execute(
         """SELECT * FROM users
            WHERE id != ? AND (lower(display_name) LIKE ? ESCAPE '\\'
