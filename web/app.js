@@ -4,6 +4,7 @@
   let token = localStorage.getItem("chatwave_token");
   let me = null, activeConversation = null, socket = null, reconnectTimer = null;
   let registering = false;
+  const renderedMessageIds = new Set();
   const authPanel = $("#authPanel"), chatView = $("#chatView");
   const messages = $("#messages"), input = $("#messageInput"), connection = $("#connection");
 
@@ -93,7 +94,7 @@
     $("#chatTitle").textContent = conversation.title || (conversation.kind === "group" ? "Group conversation" : "Direct message");
     $("#chatSubtitle").textContent = conversation.member_count + " members";
     input.disabled = false; $("#sendButton").disabled = false;
-    messages.replaceChildren();
+    messages.replaceChildren(); renderedMessageIds.clear();
     const history = await request("/conversations/" + encodeURIComponent(conversation.id) + "/messages");
     if (activeConversation?.id !== conversation.id) return;
     if (!history.length) showEmpty("No messages yet. Say hello!");
@@ -106,6 +107,8 @@
     const heading = document.createElement("h2"); heading.textContent = text; card.append(heading); messages.append(card);
   }
   function renderMessage(message) {
+    if (message.id && renderedMessageIds.has(message.id)) return;
+    if (message.id) renderedMessageIds.add(message.id);
     messages.querySelector(".welcome-card")?.remove();
     const item = document.createElement("article");
     item.className = "message" + (message.sender_id === me?.id ? " own-message" : "");
@@ -140,9 +143,10 @@
     const conversationId = activeConversation.id;
     input.disabled = true; $("#sendButton").disabled = true;
     try {
-      await request("/conversations/" + encodeURIComponent(conversationId) + "/messages", {
+      const sent = await request("/conversations/" + encodeURIComponent(conversationId) + "/messages", {
         method: "POST", body: JSON.stringify({ body, message_type: "text" })
       });
+      renderMessage(sent);
       input.value = "";
       await loadConversations();
     } catch (error) { connection.textContent = error.message; }
