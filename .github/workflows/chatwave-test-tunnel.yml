@@ -57,11 +57,14 @@ jobs:
       - name: Configure reverse proxy
         run: |
           sudo rm -f /etc/nginx/sites-enabled/default
+          sudo mkdir -p /tmp/chatwave-web
+          sudo cp -a web/. /tmp/chatwave-web/
+          sudo chmod -R a+rX /tmp/chatwave-web
           sudo tee /etc/nginx/sites-available/chatwave > /dev/null <<'NGINX'
           server {
               listen 8080;
               server_name _;
-              root \${{ github.workspace }}/web;
+              root /tmp/chatwave-web;
               index index.html;
               client_max_body_size 64m;
               location /ws/ {
@@ -102,7 +105,14 @@ jobs:
       - name: Verify local app and API
         run: |
           curl --fail --silent http://127.0.0.1:8080/health
-          test "$(curl --silent -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/)" = "200"
+          WEB_STATUS="$(curl --silent -o /tmp/chatwave-home.html -w '%{http_code}' http://127.0.0.1:8080/)"
+          echo "Web homepage HTTP status: $WEB_STATUS"
+          if [ "$WEB_STATUS" != "200" ]; then
+            sudo tail -n 80 /var/log/nginx/error.log || true
+            head -n 40 /tmp/chatwave-home.html || true
+            exit 1
+          fi
+          grep -qi '<html' /tmp/chatwave-home.html
       - name: Open tunnl.gg HTTPS tunnel
         env:
           TUNNEL_PASSWORD: \${{ secrets.TUNNLGG_PREVIEW_PASSWORD }}
