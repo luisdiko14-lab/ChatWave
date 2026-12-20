@@ -27,6 +27,49 @@
   function showError(target, error) { target.textContent = error.message || String(error); }
   function escapeText(value) { return String(value ?? ""); }
 
+  const ACCOUNTS_KEY = "chatwave_accounts";
+  function savedAccounts() {
+    try { const value = JSON.parse(localStorage.getItem(ACCOUNTS_KEY) || "[]"); return Array.isArray(value) ? value : []; }
+    catch { return []; }
+  }
+  function rememberAccount(profile, accessToken) {
+    if (!profile?.id || !accessToken) return;
+    const accounts = savedAccounts().filter(item => item.id !== profile.id);
+    accounts.unshift({ id: profile.id, email: profile.email, display_name: profile.display_name, token: accessToken });
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts.slice(0, 8)));
+  }
+  function showAccountChooser() {
+    const list = $("#savedAccounts"); list.replaceChildren();
+    for (const account of savedAccounts()) {
+      const button = document.createElement("button"); button.type = "button"; button.className = "directory-user";
+      const name = document.createElement("b"); name.textContent = account.display_name || "ChatWave account";
+      const email = document.createElement("small"); email.textContent = account.email || "";
+      button.append(name, email);
+      button.addEventListener("click", async () => {
+        $("#accountsDialog").close();
+        token = account.token; localStorage.setItem("chatwave_token", token);
+        try { me = await request("/users/me"); rememberAccount(me, token); await enterChat(); }
+        catch (error) { localStorage.removeItem("chatwave_token"); token = null; $("#authPanel").hidden = false; $("#chatView").hidden = true; $("#authError").textContent = "Could not switch to this account: " + error.message; }
+      });
+      list.append(button);
+    }
+    $("#accountsDialog").showModal();
+  }
+  $("#switchAccount").addEventListener("click", showAccountChooser);
+  $("#closeAccounts").addEventListener("click", () => $("#accountsDialog").close());
+  $("#addAccount").addEventListener("click", () => {
+    $("#accountsDialog").close();
+    if (me && token) rememberAccount(me, token);
+    token = null; me = null; activeConversation = null;
+    if (socket) { socket.close(); socket = null; }
+    clearTimeout(reconnectTimer);
+    localStorage.removeItem("chatwave_token");
+    authPanel.hidden = false; chatView.hidden = true;
+    $("#logout").hidden = true; $("#switchAccount").hidden = true; $("#waveAiOpen").hidden = true;
+    setAuthMode(false); $("#authEmail").value = ""; $("#authPassword").value = "";
+    $("#authError").textContent = "Sign in to another account, or create a new one.";
+  });
+
   function setAuthMode(register) {
     registering = register;
     $("#authTitle").textContent = register ? "Create your account" : "Welcome back";
@@ -47,7 +90,7 @@
         method: "POST", body: JSON.stringify(payload)
       });
       token = result.access_token; localStorage.setItem("chatwave_token", token);
-      me = result.user; await enterChat();
+      me = result.user; rememberAccount(me, token); await enterChat();
     } catch (error) { showError($("#authError"), error); }
   });
 
@@ -57,7 +100,7 @@
     if (socket) { socket.close(); socket = null; }
     clearTimeout(reconnectTimer);
     authPanel.hidden = false; chatView.hidden = true;
-    $("#logout").hidden = true; $("#waveAiOpen").hidden = true;
+    $("#logout").hidden = true; $("#switchAccount").hidden = true; $("#waveAiOpen").hidden = true;
     $("#profileName").textContent = "Not signed in";
     $("#profileEmail").textContent = "Create an account or sign in";
     if (show) setAuthMode(false);
@@ -70,8 +113,40 @@
   $("#mobileNewChat").addEventListener("click", showNewChatDialog);
   $("#cancelNewChat").addEventListener("click", () => $("#newChatDialog").close());
 
+  $("#usersOpen").addEventListener("click", () => { $("#userSearchInput").value = ""; $("#usersResults").replaceChildren(); $("#usersStatus").textContent = "Type at least 2 characters."; $("#usersDialog").showModal(); $("#userSearchInput").focus(); });
+  $("#closeUsers").addEventListener("click", () => $("#usersDialog").close());
+  let userSearchTimer = null;
+  $("#userSearchInput").addEventListener("input", () => {
+    clearTimeout(userSearchTimer);
+    const query = $("#userSearchInput").value.trim();
+    const results = $("#usersResults"); results.replaceChildren();
+    if (query.length < 2) { $("#usersStatus").textContent = "Type at least 2 characters."; return; }
+    $("#usersStatus").textContent = "Searching…";
+    userSearchTimer = setTimeout(async () => {
+      try {
+        const users = await request("/users?q=" + encodeURIComponent(query) + "&limit=30");
+        results.replaceChildren();
+        if (!users.length) { $("#usersStatus").textContent = "No matching users found."; return; }
+        $("#usersStatus").textContent = users.length + " user(s) found.";
+        for (const user of users) {
+          const button = document.createElement("button"); button.type = "button"; button.className = "directory-user";
+          const name = document.createElement("b"); name.textContent = user.display_name;
+          const email = document.createElement("small"); email.textContent = user.email;
+          button.append(name, email);
+          button.addEventListener("click", async () => {
+            try {
+              const conversation = await request("/conversations", { method: "POST", body: JSON.stringify({ kind: "direct", member_ids: [user.id] }) });
+              $("#usersDialog").close(); await loadConversations(); await openConversation(conversation);
+            } catch (error) { $("#usersStatus").textContent = error.message; }
+          });
+          results.append(button);
+        }
+      } catch (error) { $("#usersStatus").textContent = error.message; }
+    }, 250);
+  });
+
   async function enterChat() {
-    authPanel.hidden = true; chatView.hidden = false; $("#logout").hidden = false; $("#waveAiOpen").hidden = false;
+    authPanel.hidden = true; chatView.hidden = false; $("#logout").hidden = false; $("#switchAccount").hidden = false; $("#waveAiOpen").hidden = false;
     $("#profileName").textContent = me.display_name;
     $("#profileEmail").textContent = me.email;
     $("#profileAvatar").textContent = me.display_name.slice(0, 1).toUpperCase();
@@ -286,7 +361,7 @@
   (async function init() {
     setAuthMode(false);
     if (!token) return;
-    try { me = await request("/users/me"); await enterChat(); }
+    try { me = await request("/users/me"); rememberAccount(me, token); await enterChat(); }
     catch (error) { logout(false); $("#authError").textContent = error.message; }
   })();
 })();
