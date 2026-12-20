@@ -14,6 +14,12 @@ GROQ_MODEL = "openai/gpt-oss-20b"
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 
+@router.get("/status")
+def wave_ai_status():
+    """Safe diagnostic: reports configuration state without exposing the credential."""
+    return {"configured": bool(os.getenv("GROQ_SECRET", "").strip()), "model": GROQ_MODEL}
+
+
 class ChatTurn(BaseModel):
     role: str
     content: str = Field(min_length=1, max_length=6000)
@@ -92,12 +98,22 @@ def wave_ai_chat(
         with urlopen(request, timeout=45) as response:
             result = json.loads(response.read().decode("utf-8"))
     except HTTPError as error:
-        # Do not expose upstream response bodies or credentials to clients.
+        # Return actionable provider diagnostics without exposing credentials or raw headers.
+        try:
+            provider_payload = json.loads(error.read().decode("utf-8"))
+            provider_message = provider_payload.get("error", {}).get("message", "")
+        except (ValueError, AttributeError, UnicodeDecodeError):
+            provider_message = ""
+        provider_message = str(provider_message).replace(secret, "[redacted]")[:240]
         if error.code == 429:
-            raise HTTPException(status_code=429, detail="Wave AI is busy. Please try again shortly.")
+            raise HTTPException(status_code=429, detail="Groq rate limit reached. Please retry shortly.")
         if error.code in (401, 403):
-            raise HTTPException(status_code=503, detail="Wave AI provider authentication failed. Check GROQ_SECRET.")
-        raise HTTPException(status_code=502, detail="Wave AI provider returned an error.")
+            raise HTTPException(status_code=503, detail="Groq rejected GROQ_SECRET. Check that it is a valid, active Groq API key.")
+        if error.code == 400:
+            raise HTTPException(status_code=502, detail="Groq rejected the model request: " + (provider_message or "invalid request parameters"))
+        if error.code == 404:
+            raise HTTPException(status_code=502, detail="Groq model or endpoint was not found: " + (provider_message or "check the model ID"))
+        raise HTTPException(status_code=502, detail="Groq API error (" + str(error.code) + "): " + (provider_message or "provider request failed"))
     except (URLError, TimeoutError, json.JSONDecodeError):
         raise HTTPException(status_code=502, detail="Wave AI could not reach its provider. Please retry.")
     choices = result.get("choices") or []
