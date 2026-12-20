@@ -287,7 +287,7 @@ async def conversation_socket(websocket: WebSocket, conversation_id: str, token:
                         )
                         connection.commit()
                         await broadcast(conversation_id, {"type": "read", "user_id": user_id, "message_id": message_id})
-    except (ValueError, Exception) as exc:
+    except Exception as exc:
         if isinstance(exc, WebSocketDisconnect):
             pass
         else:
