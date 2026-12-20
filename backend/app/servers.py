@@ -190,14 +190,17 @@ def edit_bot(bot_id: str = Query(...), body: BotUpdate = None, user: UserProfile
 
 
 @router.put("/bot/add/{botid}/permissions")
-def set_bot_permissions(botid: str, body: BotPermissions, user: UserProfile = Depends(get_current_user), db: sqlite3.Connection = Depends(database_connection)):
+def set_bot_permissions(botid: str, body: BotPermissions | None = None, perms: str | None = Query(default=None), user: UserProfile = Depends(get_current_user), db: sqlite3.Connection = Depends(database_connection)):
     allowed = {"view_channels","read_messages","send_messages","manage_channels","manage_roles","manage_members","manage_server","connect_voice","speak"}
-    if not set(body.permissions).issubset(allowed): raise HTTPException(422, "Unknown permission.")
+    if body is None and perms is None:
+        raise HTTPException(422, "Provide permissions in JSON or with ?perms=read_messages,send_messages.")
+    requested = body.permissions if body is not None else [item.strip() for item in perms.split(",") if item.strip()]
+    if not set(requested).issubset(allowed): raise HTTPException(422, "Unknown permission.")
     bot = db.execute("SELECT id FROM server_bots WHERE id=? AND owner_id=?", (botid,user.id)).fetchone()
     if bot is None: raise HTTPException(404, "Bot not found.")
-    perms = sorted(set(body.permissions))
-    db.execute("UPDATE server_bots SET permissions=?,updated_at=? WHERE id=?", (json.dumps(perms),now(),botid)); db.commit()
-    return {"bot_id":botid,"permissions":perms}
+    perms_list = sorted(set(requested))
+    db.execute("UPDATE server_bots SET permissions=?,updated_at=? WHERE id=?", (json.dumps(perms_list),now(),botid)); db.commit()
+    return {"bot_id":botid,"permissions":perms_list}
 
 
 @router.post("/servers/{server_id}/bots/{botid}", status_code=201)
