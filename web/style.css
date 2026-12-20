@@ -34,3 +34,20 @@
 @media(max-width:680px){.auth-card{padding:25px 20px}.sidebar-tools{display:none}}
 
 .header-actions{display:flex;align-items:center;gap:10px}.header-actions .send-button{display:none;cursor:pointer}@media(max-width:680px){.header-actions .send-button{display:inline-flex;padding:9px 10px;font-size:11px}}
+
+.wave-ai-open{border:1px solid #7156c8;background:#241b48;color:#d9ccff;border-radius:12px;padding:9px 12px;font-weight:700;cursor:pointer}
+.wave-ai-dialog{width:min(560px,calc(100% - 24px));height:min(700px,calc(100% - 32px));max-height:none;padding:0;border:1px solid #44366e;border-radius:22px;background:#0c1222;color:#f4f6ff;box-shadow:0 30px 100px #000c}
+.wave-ai-dialog::backdrop{background:#02040bbb;backdrop-filter:blur(6px)}
+.wave-ai-shell{height:100%;display:flex;flex-direction:column}
+.wave-ai-header{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid #283451}
+.wave-ai-header>div{display:flex;align-items:center;gap:12px}.wave-ai-mark{width:40px;height:40px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(135deg,#7c3aed,#0891b2);font-size:22px}
+.wave-ai-header h2{margin:0;font-size:17px}.wave-ai-header p{margin:4px 0 0;color:#929db9;font-size:11px}
+.wave-ai-messages{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:12px}
+.wave-ai-bubble{max-width:88%;padding:12px 14px;border-radius:15px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.6}
+.wave-ai-bubble.assistant{align-self:flex-start;background:#17213a;border:1px solid #2c3b5d}
+.wave-ai-bubble.user{align-self:flex-end;background:#30215a;border:1px solid #6045a0}
+.wave-ai-bubble.error{border-color:#9f4545;color:#fecaca}
+.wave-ai-composer{display:flex;align-items:flex-end;gap:10px;margin:0 16px;padding:10px;border:1px solid #2c3b5d;background:#111a2d;border-radius:16px}
+.wave-ai-composer textarea{flex:1;resize:vertical;min-width:0;border:0;outline:0;background:transparent;color:#f4f6ff;font:inherit;padding:8px}
+.wave-ai-status{text-align:center;color:#7e8aa8;font-size:10px;margin:10px 12px 14px}
+@media(max-width:680px){.wave-ai-open{padding:8px;font-size:11px}.wave-ai-dialog{height:85vh}}
