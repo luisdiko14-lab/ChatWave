@@ -95,3 +95,18 @@ python -m pytest -q
 5. WebRTC voice/video calls — pending
 6. Stories — pending; message reactions — implemented
 7. Audited end-to-end encryption with per-device keys — pending
+
+
+## GitHub Actions test and public preview
+
+The `.github/workflows/chatwave-test-tunnel.yml` workflow runs backend tests, Python compilation, frontend JavaScript syntax checks, and required-file checks on pushes and pull requests.
+
+To start a temporary public preview:
+1. Open **Actions → ChatWave Test + tunnl.gg Preview**.
+2. Select **Run workflow** on the `main` branch.
+3. Wait for the test job, then open the **Start protected tunnl.gg preview** job.
+4. Copy the `https://…tunnl.gg` URL and the username/password printed in that job's log.
+
+The preview serves the web client and proxies REST API, health checks and WebSocket traffic to FastAPI through one HTTPS tunnel. It is password-protected and the workflow keeps it alive for up to three hours. The tunnel closes when the job ends; tunnl.gg free tunnels also have service-side lifetime and idle limits. A `TUNNLGG_PREVIEW_PASSWORD` repository Actions secret can be configured to reuse a password; otherwise a random password is generated for each run.
+
+This is a temporary development preview, not a production deployment. Do not put real user data in it. GitHub Actions logs contain the temporary preview credentials, so share the run logs only with trusted testers.
