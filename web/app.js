@@ -60,7 +60,9 @@
     if (show) setAuthMode(false);
   }
   $("#logout").addEventListener("click", () => logout());
-  $("#newChat").addEventListener("click", () => { $("#newChatError").textContent = ""; $("#newChatDialog").showModal(); });
+  function showNewChatDialog() { $("#newChatError").textContent = ""; $("#newChatDialog").showModal(); }
+  $("#newChat").addEventListener("click", showNewChatDialog);
+  $("#mobileNewChat").addEventListener("click", showNewChatDialog);
   $("#cancelNewChat").addEventListener("click", () => $("#newChatDialog").close());
 
   async function enterChat() {
