@@ -77,6 +77,11 @@ jobs:
           CHATWAVE_DATABASE_PATH: /tmp/chatwave-preview.sqlite3
           GROQ_SECRET: ${{ secrets.GROQ_SECRET }}
         run: |
+          if [ -n "${GROQ_SECRET:-}" ]; then
+            echo "Wave AI credential check: GROQ_SECRET is present in this Actions job."
+          else
+            echo "::warning title=Wave AI not configured::GROQ_SECRET is empty or unavailable to this workflow run. Check repository Actions secrets and run on the main repository branch."
+          fi
           cd backend
           nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/chatwave-api.log 2>&1 &
           for attempt in $(seq 1 60); do
