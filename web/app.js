@@ -235,9 +235,9 @@
         for (const candidate of pendingIce) await callPeer.addIceCandidate(candidate);
         pendingIce = [];
         $("#callStatus").textContent = "Connecting…";
-      } else if (data.call_id === callId && data.type === "call_ice" && callPeer) {
+      } else if (data.call_id === callId && data.type === "call_ice") {
         const candidate = { candidate: data.candidate, sdpMid: data.sdp_mid || null, sdpMLineIndex: Number(data.sdp_mline_index || 0) };
-        if (callPeer.remoteDescription) await callPeer.addIceCandidate(candidate); else pendingIce.push(candidate);
+        if (callPeer?.remoteDescription) await callPeer.addIceCandidate(candidate); else pendingIce.push(candidate);
       } else if (data.call_id === callId && data.type === "call_end") endCall(false);
     } catch (error) { $("#callStatus").textContent = "Call setup failed: " + (error.message || "unknown error"); }
   }
