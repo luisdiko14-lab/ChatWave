@@ -351,17 +351,25 @@
     try { await workspaceAction?.($("#simpleWorkspaceLabel input").value.trim()); $("#simpleWorkspaceDialog").close(); }
     catch (error) { $("#simpleWorkspaceError").textContent = error.message; }
   });
+  function responseList(value, key) {
+    if (Array.isArray(value)) return value;
+    if (value && Array.isArray(value[key])) return value[key];
+    if (value && Array.isArray(value.items)) return value.items;
+    return [];
+  }
   async function showServers() {
     $("#serversDialog").showModal(); $("#serverList").replaceChildren(); $("#serverEmpty").hidden = false; $("#serverDetails").hidden = true;
     try {
-      const servers = await request("/servers");
+      const result = await request("/servers");
+      const servers = responseList(result, "servers");
       if (!servers.length) { const p=document.createElement("p"); p.className="workspace-hint"; p.textContent="No servers yet. Create one to start a community."; $("#serverList").append(p); }
       for (const server of servers) {
-        const b=document.createElement("button"); b.type="button"; b.className="workspace-item"; b.textContent=server.name+" · "+server.member_count+" members";
+        if (!server || !server.id) continue;
+        const b=document.createElement("button"); b.type="button"; b.className="workspace-item"; b.textContent=(server.name || "Unnamed server")+" · "+(server.member_count ?? 0)+" members";
         b.addEventListener("click",()=>loadServer(server.id)); $("#serverList").append(b);
       }
       const select=$("#botInstallServer"); select.replaceChildren();
-      for (const server of servers) { const option=document.createElement("option"); option.value=server.id; option.textContent=server.name; select.append(option); }
+      for (const server of servers) { if (!server || !server.id) continue; const option=document.createElement("option"); option.value=server.id; option.textContent=server.name || "Unnamed server"; select.append(option); }
     } catch(error) { const p=document.createElement("p"); p.className="workspace-hint"; p.textContent=error.message; $("#serverList").append(p); }
   }
   async function loadServer(id) {
@@ -398,11 +406,12 @@
   async function showBots() {
     $("#botsDialog").showModal(); $("#botList").replaceChildren(); $("#botEmpty").hidden=false; $("#botDetails").hidden=true;
     try {
-      const bots=await request("/bot/list");
+      const botResult=await request("/bot/list");
+      const bots=responseList(botResult,"bots");
       if(!bots.length){const p=document.createElement("p");p.className="workspace-hint";p.textContent="No bots yet. Create one to get started.";$("#botList").append(p);}
-      for(const bot of bots){const b=document.createElement("button");b.type="button";b.className="workspace-item";b.textContent=bot.name;b.addEventListener("click",()=>selectBot(bot));$("#botList").append(b);}
-      const servers=await request("/servers");const select=$("#botInstallServer");select.replaceChildren();
-      for(const server of servers){const o=document.createElement("option");o.value=server.id;o.textContent=server.name;select.append(o);}
+      for(const bot of bots){if(!bot)continue;const b=document.createElement("button");b.type="button";b.className="workspace-item";b.textContent=bot.name || "Unnamed bot";b.addEventListener("click",()=>selectBot(bot));$("#botList").append(b);}
+      const serverResult=await request("/servers");const servers=responseList(serverResult,"servers");const select=$("#botInstallServer");select.replaceChildren();
+      for(const server of servers){if(!server || !server.id)continue;const o=document.createElement("option");o.value=server.id;o.textContent=server.name || "Unnamed server";select.append(o);}
     } catch(error){const p=document.createElement("p");p.className="workspace-hint";p.textContent=error.message;$("#botList").append(p);}
   }
   function selectBot(bot) {
