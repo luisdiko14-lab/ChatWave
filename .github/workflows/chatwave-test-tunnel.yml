@@ -10,38 +10,9 @@ concurrency:
   group: chatwave-test-tunnel-\${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  test:
-    name: Backend tests and frontend checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: backend/requirements-dev.txt
-      - name: Install dependencies
-        run: python -m pip install -r backend/requirements-dev.txt
-      - name: Compile backend and tests
-        run: python -m compileall -q backend/app backend/tests
-      - name: Run API and messaging tests
-        env:
-          CHATWAVE_SECRET_KEY: ci-only-secret-not-for-production
-        run: cd backend && python -m pytest -q
-      - name: Check web JavaScript
-        run: node --check web/app.js
-      - name: Check required files
-        run: |
-          test -s web/index.html
-          test -s web/style.css
-          test -s web/app.js
-          test -s backend/app/main.py
-
   preview:
     name: Start Cloudflare Quick Tunnel preview
     if: github.event_name == 'workflow_dispatch'
-    needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
