@@ -59,6 +59,13 @@ The SQLite database defaults to `backend/chatwave.db`. Migrations in `backend/ap
 - `DELETE /messages/{id}` — delete your own message.
 - `WS /ws/conversations/{id}?token=ACCESS_TOKEN` — authenticated live typing/read events and message broadcasts; use `wss://` in production.
 - `POST /ai/chat` — authenticated Wave AI chat using Groq `openai/gpt-oss-20b` (server-side `GROQ_SECRET`).
+- `POST /servers`, `GET /servers`, `GET /servers/{id}`, `PATCH /servers/{id}` — create, list, inspect and configure servers.
+- `GET /servers/{id}/members`, `POST /servers/{id}/members/{user_id}` — list members and add existing ChatWave users (owner-only).
+- `POST /servers/{id}/channels` — create text or voice channel metadata (owner-only).
+- `POST /servers/{id}/roles`, `PUT /servers/{id}/members/{user_id}/roles` — create roles and assign them (owner-only).
+- `POST /bot/create`, `PATCH /bot/edit?bot_id=...`, `PUT /bot/add/{botid}/permissions?perms=read_messages,send_messages` — create/edit bots and set permission names. Bot creation returns a one-time token; only its hash is stored.
+- `POST /servers/{server_id}/bots/{botid}` — install a bot you own into a server you own.
+- WebRTC signalling events (`call_offer`, `call_answer`, `call_ice`, `call_end`) are relayed over the authenticated conversation WebSocket. Browser voice/video calls are available in direct chats on HTTPS; this initial implementation uses a public STUN server and may need a TURN service for restrictive networks.
 - `GET /health` — service health.
 
 Passwords must be 12–128 characters. Passwords are hashed with Argon2; the API never returns password hashes. Access tokens expire after 30 minutes by default. Configure with `CHATWAVE_ACCESS_TOKEN_MINUTES`.
@@ -86,14 +93,14 @@ python -m pytest -q
 - Add HTTPS, rate limiting, abuse controls, secret management, backups, and security review before public deployment.
 - Message text is currently stored as server-readable content. End-to-end encryption is NOT implemented; do not use this for sensitive private communication yet.
 - Media message types are metadata only; upload storage, virus scanning and signed download URLs still need implementation.
-- Push delivery, stories, production presence, WebRTC call infrastructure and audited per-device E2EE are still outstanding.
+- Push delivery, stories, production presence, TURN relay deployment, full server-channel chat/invites, a hosted bot runtime and audited per-device E2EE are still outstanding.
 
 ## Roadmap
 1. Authentication and profiles — implemented
 2. Persistent private/group conversations, message history, authorization and live WebSockets — initial implementation
 3. Media uploads and voice notes — pending
 4. Push notifications and reliable multi-device presence — pending
-5. WebRTC voice/video calls — pending
+5. Initial browser WebRTC voice/video calling and WebSocket signalling — implemented; production TURN and call reliability work pending
 6. Stories — pending; message reactions — implemented
 7. Audited end-to-end encryption with per-device keys — pending
 
