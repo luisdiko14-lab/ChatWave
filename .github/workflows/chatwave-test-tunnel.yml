@@ -1,4 +1,4 @@
-name: ChatWave Test + tunnl.gg Preview
+name: ChatWave Test + Cloudflare Preview
 on:
   push:
     branches: [main]
@@ -39,7 +39,7 @@ jobs:
           test -s backend/app/main.py
 
   preview:
-    name: Start protected tunnl.gg preview
+    name: Start Cloudflare Quick Tunnel preview
     if: github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: ubuntu-latest
@@ -53,7 +53,7 @@ jobs:
         run: |
           python -m pip install -r backend/requirements.txt
           sudo apt-get update
-          sudo apt-get install -y nginx openssh-client curl
+          sudo apt-get install -y nginx curl ca-certificates
       - name: Configure reverse proxy
         run: |
           sudo rm -f /etc/nginx/sites-enabled/default
@@ -113,43 +113,55 @@ jobs:
             exit 1
           fi
           grep -qi '<html' /tmp/chatwave-home.html
-      - name: Open tunnl.gg HTTPS tunnel
-        env:
-          TUNNEL_PASSWORD: \${{ secrets.TUNNLGG_PREVIEW_PASSWORD }}
+      - name: Install Cloudflare Tunnel
         run: |
           set -euo pipefail
-          mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' 'proxy.tunnl.gg ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN3HFkIcqgWI6Sa1E31KiUbcfcrX/5MZl4LnaQnUYL8K' > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/known_hosts
-          if [ -z "\${TUNNEL_PASSWORD:-}" ]; then TUNNEL_PASSWORD="$(openssl rand -hex 18)"; fi
-          ssh -n -T -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 -o ExitOnForwardFailure=yes \
-            -R 80:localhost:8080 proxy.tunnl.gg \
-            "auth=chatwave:\${TUNNEL_PASSWORD}" output=json > /tmp/tunnl.jsonl 2>&1 &
-          echo $! > /tmp/tunnl.pid
-          for attempt in $(seq 1 90); do
-            if grep -q '"event":"tunnel"' /tmp/tunnl.jsonl; then
-              URL="$(grep '"event":"tunnel"' /tmp/tunnl.jsonl | head -n 1 | python -c 'import json,sys; print(json.load(sys.stdin)["url"])')"
+          curl --fail --silent --show-error --location \
+            https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
+            --output /tmp/cloudflared
+          sudo install -m 0755 /tmp/cloudflared /usr/local/bin/cloudflared
+          cloudflared --version
+      - name: Open Cloudflare Quick Tunnel
+        run: |
+          set -euo pipefail
+          cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080 \
+            --logfile /tmp/cloudflared.log > /tmp/cloudflared-stdout.log 2>&1 &
+          echo $! > /tmp/cloudflared.pid
+          URL=""
+          for attempt in $(seq 1 120); do
+            URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\\.trycloudflare\\.com' /tmp/cloudflared.log /tmp/cloudflared-stdout.log 2>/dev/null | head -n 1 | sed 's/^[^:]*://')"
+            if [ -n "$URL" ]; then
               echo "CHATWAVE_PREVIEW_URL=$URL" >> "$GITHUB_ENV"
               echo "::notice title=ChatWave preview::$URL"
-              echo "Preview URL: $URL"
-              echo "Username: chatwave"
-              echo "Password: $TUNNEL_PASSWORD"
+              echo "ChatWave preview URL: $URL"
               break
             fi
-            if ! kill -0 "$(cat /tmp/tunnl.pid)" 2>/dev/null; then cat /tmp/tunnl.jsonl; exit 1; fi
+            if ! kill -0 "$(cat /tmp/cloudflared.pid)" 2>/dev/null; then
+              cat /tmp/cloudflared.log /tmp/cloudflared-stdout.log || true
+              exit 1
+            fi
             sleep 2
           done
-          test -n "\${URL:-}" || { cat /tmp/tunnl.jsonl; exit 1; }
+          if [ -z "$URL" ]; then
+            cat /tmp/cloudflared.log /tmp/cloudflared-stdout.log || true
+            echo "Cloudflare did not provide a trycloudflare.com URL."
+            exit 1
+          fi
+          curl --fail --silent --show-error "$URL/health"
       - name: Keep preview alive and monitor tunnel
         run: |
           echo "Preview: $CHATWAVE_PREVIEW_URL"
-          echo "Temporary protected demo, not production hosting."
+          echo "Temporary Cloudflare Quick Tunnel; no Cloudflare account or paid plan is required."
           for minute in $(seq 1 175); do
-            if ! kill -0 "$(cat /tmp/tunnl.pid)" 2>/dev/null; then cat /tmp/tunnl.jsonl; exit 1; fi
+            if ! kill -0 "$(cat /tmp/cloudflared.pid)" 2>/dev/null; then
+              cat /tmp/cloudflared.log /tmp/cloudflared-stdout.log || true
+              exit 1
+            fi
             sleep 60
           done
       - name: Show service logs
         if: always()
         run: |
           tail -n 100 /tmp/chatwave-api.log || true
-          tail -n 100 /tmp/tunnl.jsonl || true
+          tail -n 100 /tmp/cloudflared.log || true
+          tail -n 100 /tmp/cloudflared-stdout.log || true
