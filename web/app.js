@@ -401,7 +401,7 @@
     } catch(error){const p=document.createElement("p");p.className="workspace-hint";p.textContent=error.message;$("#botList").append(p);}
   }
   function selectBot(bot) {
-    selectedBot=bot;$("#botEmpty").hidden=true;$("#botDetails").hidden=false;
+    selectedBot={...bot,permissions:Array.isArray(bot.permissions)?bot.permissions:[]};bot=selectedBot;$("#botEmpty").hidden=true;$("#botDetails").hidden=false;
     $("#botName").textContent=bot.name;$("#botDescription").textContent=bot.description||"";
     $("#botEditName").value=bot.name;$("#botEditDescription").value=bot.description||"";
     const box=$("#botPermissions");box.replaceChildren();
