@@ -387,6 +387,11 @@
   $("#createChannel").addEventListener("click",()=>{if(!selectedServer)return;openWorkspaceForm("Add channel","Channel name","general-chat",async name=>{
     await request("/servers/"+encodeURIComponent(selectedServer.id)+"/channels",{method:"POST",body:JSON.stringify({name,kind:"text"})});await loadServer(selectedServer.id);
   });});
+  $("#addServerMember").addEventListener("click",()=>{if(!selectedServer)return;openWorkspaceForm("Add server member","Existing ChatWave user email","member@example.com",async email=>{
+    const member=await request("/users/search?email="+encodeURIComponent(email));
+    await request("/servers/"+encodeURIComponent(selectedServer.id)+"/members/"+encodeURIComponent(member.id),{method:"POST"});
+    await loadServer(selectedServer.id);
+  });});
   $("#createRole").addEventListener("click",()=>{if(!selectedServer)return;openWorkspaceForm("Add role","Role name","Moderator",async name=>{
     await request("/servers/"+encodeURIComponent(selectedServer.id)+"/roles",{method:"POST",body:JSON.stringify({name,permissions:["view_channels","read_messages","send_messages"]})});await loadServer(selectedServer.id);
   });});
