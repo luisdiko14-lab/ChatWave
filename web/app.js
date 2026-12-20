@@ -17,7 +17,19 @@
     const response = await fetch(API + path, { ...options, headers });
     const raw = await response.text();
     let data = {};
-    try { data = raw ? JSON.parse(raw) : {}; } catch { data = { detail: raw || "Unexpected server response" }; }
+    try {
+      data = raw ? JSON.parse(raw) : {};
+    } catch {
+      const looksLikeCloudflare = /Cloudflare Tunnel error|Error\\s*1033|cf-error-details/i.test(raw);
+      const looksLikeNginx = /405 Not Allowed|nginx\\//i.test(raw);
+      data = {
+        detail: looksLikeCloudflare
+          ? "The ChatWave preview tunnel is offline or was replaced. Open the newest successful Cloudflare Preview run in GitHub Actions and use its current preview URL."
+          : looksLikeNginx
+            ? "The preview proxy could not route this API request. Refresh after the latest ChatWave preview deploys."
+            : "The server returned an unexpected non-JSON response (" + response.status + ")."
+      };
+    }
     if (!response.ok) {
       if (response.status === 401 && token) logout(false);
       throw new Error(data.detail || "Request failed (" + response.status + ")");
