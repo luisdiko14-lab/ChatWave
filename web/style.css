@@ -32,3 +32,5 @@
 .dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
 .dialog-actions button{cursor:pointer}
 @media(max-width:680px){.auth-card{padding:25px 20px}.sidebar-tools{display:none}}
+
+.header-actions{display:flex;align-items:center;gap:10px}.header-actions .send-button{display:none;cursor:pointer}@media(max-width:680px){.header-actions .send-button{display:inline-flex;padding:9px 10px;font-size:11px}}
