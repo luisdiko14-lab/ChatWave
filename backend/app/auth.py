@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime, timezone
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from .db import database_connection
@@ -133,3 +133,20 @@ def update_my_profile(
 
 # One fixed dummy hash is generated at process startup for unknown-account login checks.
 _DUMMY_PASSWORD_HASH = hash_password("chatwave-dummy-password-not-a-real-account")
+
+
+@router.get("/users/search", response_model=UserProfile)
+def search_user_by_email(
+    email: str = Query(min_length=3, max_length=254),
+    current_user: UserProfile = Depends(get_current_user),
+    connection: sqlite3.Connection = Depends(database_connection),
+):
+    """Find a ChatWave user by exact email so authenticated users can start a direct chat."""
+    normalized_email = email.strip().lower()
+    row = connection.execute(
+        "SELECT * FROM users WHERE email = ? AND id != ?",
+        (normalized_email, current_user.id),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="No other ChatWave user was found with that email.")
+    return _profile(row)
