@@ -124,12 +124,12 @@ jobs:
       - name: Open Cloudflare Quick Tunnel
         run: |
           set -euo pipefail
-          cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8080 \
-            --logfile /tmp/cloudflared.log > /tmp/cloudflared-stdout.log 2>&1 &
+          cloudflared tunnel --no-autoupdate --loglevel info --url http://127.0.0.1:8080 \
+            > /tmp/cloudflared.log 2>&1 &
           echo $! > /tmp/cloudflared.pid
           URL=""
           for attempt in $(seq 1 120); do
-            URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' /tmp/cloudflared.log /tmp/cloudflared-stdout.log 2>/dev/null | head -n 1 | sed 's/^[^:]*://')"
+            URL="$(grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' /tmp/cloudflared.log 2>/dev/null | head -n 1 || true)"
             if [ -n "$URL" ]; then
               echo "CHATWAVE_PREVIEW_URL=$URL" >> "$GITHUB_ENV"
               echo "::notice title=ChatWave preview::$URL"
@@ -137,13 +137,13 @@ jobs:
               break
             fi
             if ! kill -0 "$(cat /tmp/cloudflared.pid)" 2>/dev/null; then
-              cat /tmp/cloudflared.log /tmp/cloudflared-stdout.log || true
+              cat /tmp/cloudflared.log || true
               exit 1
             fi
             sleep 2
           done
           if [ -z "$URL" ]; then
-            cat /tmp/cloudflared.log /tmp/cloudflared-stdout.log || true
+            cat /tmp/cloudflared.log || true
             echo "Cloudflare did not provide a trycloudflare.com URL."
             exit 1
           fi
@@ -163,5 +163,4 @@ jobs:
         if: always()
         run: |
           tail -n 100 /tmp/chatwave-api.log || true
-          tail -n 100 /tmp/cloudflared.log || true
-          tail -n 100 /tmp/cloudflared-stdout.log || true
+          tail -n 150 /tmp/cloudflared.log || true
