@@ -132,8 +132,8 @@ jobs:
           # Cloudflare Quick Tunnel DNS can take a little time to propagate.
           # Check DNS and the public health endpoint on each attempt.
           HEALTH_OK=0
-          for attempt in $(seq 1 100); do
-            echo "Public tunnel verification attempt $attempt/100"
+          for attempt in $(seq 1 10000); do
+            echo "Public tunnel verification attempt $attempt/10000"
             if getent ahosts "${URL#https://}" >/dev/null 2>&1; then
               if curl --fail --silent --show-error --connect-timeout 10 --max-time 20 "$URL/health" >/tmp/chatwave-public-health-1.json 2>/tmp/chatwave-public-health-1.err &&
                  curl --fail --silent --show-error --connect-timeout 10 --max-time 20 "$URL/health" >/tmp/chatwave-public-health-2.json 2>/tmp/chatwave-public-health-2.err; then
@@ -146,10 +146,10 @@ jobs:
             else
               echo "Tunnel hostname is not resolving yet."
             fi
-            if [ "$attempt" -lt 100 ]; then sleep 5; fi
+            if [ "$attempt" -lt 100 ]; then sleep 0.025; fi
           done
           if [ "$HEALTH_OK" -ne 1 ]; then
-            echo "Cloudflare tunnel did not pass both public health checks after 100 attempts."
+            echo "Cloudflare tunnel did not pass both public health checks after 10000 attempts."
             cat /tmp/cloudflared.log || true
             exit 1
           fi
