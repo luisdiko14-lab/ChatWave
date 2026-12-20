@@ -57,7 +57,7 @@ jobs:
                   proxy_set_header Host $host;
                   proxy_read_timeout 7200s;
               }
-              location ~ ^/(auth|users|conversations|messages|health)(/|$) {
+              location ~ ^/(auth|users|conversations|messages|health|ai)(/|$) {
                   proxy_pass http://127.0.0.1:8000;
                   proxy_set_header Host $host;
                   proxy_set_header X-Forwarded-Proto $scheme;
@@ -75,6 +75,7 @@ jobs:
         env:
           CHATWAVE_SECRET_KEY: \${{ secrets.CHATWAVE_SECRET_KEY || 'temporary-preview-only-secret-change-me' }}
           CHATWAVE_DATABASE_PATH: /tmp/chatwave-preview.sqlite3
+          GROQ_SECRET: ${{ secrets.GROQ_SECRET }}
         run: |
           cd backend
           nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/chatwave-api.log 2>&1 &
