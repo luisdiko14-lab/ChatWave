@@ -23,6 +23,18 @@ jobs:
       - name: Install app and Nginx
         run: |
           python -m pip install -r backend/requirements.txt
+          # The hosted Ubuntu 26.04 image may contain a Microsoft APT source
+          # that currently returns HTTP 403 for the resolute distribution.
+          # ChatWave does not install Microsoft packages, so disable only that
+          # third-party source before refreshing the Ubuntu package indexes.
+          if [ -d /etc/apt/sources.list.d ]; then
+            while IFS= read -r -d '' source_file; do
+              if sudo grep -qi 'packages.microsoft.com' "$source_file"; then
+                echo "Disabling incompatible Microsoft APT source: $source_file"
+                sudo mv "$source_file" "${source_file}.disabled"
+              fi
+            done < <(sudo find /etc/apt/sources.list.d -maxdepth 1 -type f -print0)
+          fi
           sudo apt-get update
           sudo apt-get install -y nginx curl ca-certificates
       - name: Configure reverse proxy
