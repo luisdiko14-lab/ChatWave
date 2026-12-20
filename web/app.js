@@ -47,6 +47,8 @@
       button.append(name, email);
       button.addEventListener("click", async () => {
         $("#accountsDialog").close();
+        if (socket) { socket.close(); socket = null; }
+        clearTimeout(reconnectTimer); activeConversation = null; waveAiHistory.length = 0; $("#waveAiMessages").replaceChildren();
         token = account.token; localStorage.setItem("chatwave_token", token);
         try { me = await request("/users/me"); rememberAccount(me, token); await enterChat(); }
         catch (error) { localStorage.removeItem("chatwave_token"); token = null; $("#authPanel").hidden = false; $("#chatView").hidden = true; $("#authError").textContent = "Could not switch to this account: " + error.message; }
@@ -61,6 +63,7 @@
   $("#addAccount").addEventListener("click", () => {
     $("#accountsDialog").close();
     if (me && token) rememberAccount(me, token);
+    waveAiHistory.length = 0; $("#waveAiMessages").replaceChildren();
     token = null; me = null; activeConversation = null;
     if (socket) { socket.close(); socket = null; }
     clearTimeout(reconnectTimer);
