@@ -2,23 +2,39 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080b16"><title>ChatWave — Connect in a heartbeat</title>
+  <meta name="theme-color" content="#080b16"><title>ChatWave — Private conversations</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main class="app-shell">
   <aside class="sidebar">
     <div class="brand"><span class="brand-mark">〰</span><span>ChatWave</span></div>
-    <p class="eyebrow">YOUR SPACE</p>
-    <button class="room active"><span class="avatar violet">CW</span><span><b>Welcome room</b><small>Development demo</small></span><i></i></button>
-    <div class="sidebar-note">Your conversations will appear here.</div>
-    <div class="profile"><span class="avatar cyan">Y</span><span><b>You</b><small>Local preview</small></span><span class="online-dot"></span></div>
+    <div class="sidebar-tools"><p class="eyebrow">YOUR CONVERSATIONS</p><button id="newChat" class="send-button">＋ New chat</button></div>
+    <div id="conversationList" class="conversation-list"><p class="sidebar-note">Sign in to load your conversations.</p></div>
+    <div class="profile"><span class="avatar cyan" id="profileAvatar">?</span><span><b id="profileName">Not signed in</b><small id="profileEmail">Create an account or sign in</small></span><button id="logout" class="icon-button" hidden>↪</button></div>
   </aside>
   <section class="chat-panel">
-    <header class="chat-header"><div><p class="eyebrow">CHAT ROOM</p><h1>Welcome room <span class="live-pill">● LIVE DEMO</span></h1><p class="subline">A first glimpse of your ChatWave space.</p></div><button class="icon-button" aria-label="More options">•••</button></header>
-    <div id="messages" class="messages"><div class="welcome-card"><div class="welcome-icon">✦</div><h2>Your next conversation starts here.</h2><p>Send a message to test the live WebSocket demo.</p></div></div>
-    <form id="composer" class="composer"><button type="button" class="attach" title="Media upload coming soon">＋</button><input id="messageInput" maxlength="4000" autocomplete="off" placeholder="Write a message..." aria-label="Message"><button class="send-button" type="submit">Send <span>↗</span></button></form>
-    <p id="connection" class="connection">Connecting to the development server…</p>
+    <section id="authPanel" class="auth-panel">
+      <div class="auth-card"><div class="brand"><span class="brand-mark">〰</span><span>ChatWave</span></div>
+        <h1 id="authTitle">Welcome back</h1><p class="subline">Sign in to your account to start chatting.</p>
+        <form id="authForm" class="auth-form">
+          <label>Email<input id="authEmail" type="email" autocomplete="email" required></label>
+          <label id="nameField" hidden>Display name<input id="authName" maxlength="50" autocomplete="name"></label>
+          <label>Password<input id="authPassword" type="password" minlength="12" autocomplete="current-password" required></label>
+          <button id="authSubmit" class="send-button" type="submit">Sign in</button>
+        </form>
+        <button id="authToggle" class="text-button" type="button">Need an account? Register</button>
+        <p id="authError" class="error-message" role="alert"></p>
+      </div>
+    </section>
+    <section id="chatView" class="chat-view" hidden>
+      <header class="chat-header"><div><p class="eyebrow" id="chatEyebrow">MESSAGES</p><h1 id="chatTitle">Choose a conversation</h1><p class="subline" id="chatSubtitle">Your messages will appear here.</p></div><span id="socketStatus" class="status-pill">Offline</span></header>
+      <div id="messages" class="messages"><div class="welcome-card"><div class="welcome-icon">✦</div><h2>Your conversations, in one place.</h2><p>Start a new chat to send your first message.</p></div></div>
+      <form id="composer" class="composer"><input id="messageInput" maxlength="8000" autocomplete="off" placeholder="Write a message..." aria-label="Message" disabled><button id="sendButton" class="send-button" type="submit" disabled>Send ↗</button></form>
+      <p id="connection" class="connection" role="status">Sign in to get started.</p>
+    </section>
   </section>
-</main><script src="app.js"></script>
+</main>
+<dialog id="newChatDialog" class="new-chat-dialog"><form id="newChatForm" method="dialog"><h2>Start a conversation</h2><p class="subline">Enter the exact email address of the person you want to message.</p><label>Email address<input id="recipientEmail" type="email" required></label><p id="newChatError" class="error-message" role="alert"></p><div class="dialog-actions"><button id="cancelNewChat" class="icon-button" type="button">Cancel</button><button class="send-button" type="submit">Start chat</button></div></form></dialog>
+<script src="app.js"></script>
 </body></html>
