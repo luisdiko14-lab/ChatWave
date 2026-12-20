@@ -4,6 +4,8 @@
   let token = localStorage.getItem("chatwave_token");
   let me = null, activeConversation = null, socket = null, reconnectTimer = null;
   let registering = false;
+  let callPeer = null, callPeerId = null, callId = null, localStream = null;
+  let pendingIce = [];
   const waveAiHistory = [];
   const renderedMessageIds = new Set();
   const authPanel = $("#authPanel"), chatView = $("#chatView");
@@ -98,6 +100,8 @@
     clearTimeout(reconnectTimer);
     $("#chatTitle").textContent = conversation.title || (conversation.kind === "group" ? "Group conversation" : "Direct message");
     $("#chatSubtitle").textContent = conversation.member_count + " members";
+    $("#voiceCall").disabled = conversation.kind !== "direct";
+    $("#videoCall").disabled = conversation.kind !== "direct";
     input.disabled = false; $("#sendButton").disabled = false;
     messages.replaceChildren(); renderedMessageIds.clear();
     const history = await request("/conversations/" + encodeURIComponent(conversation.id) + "/messages");
@@ -130,7 +134,7 @@
     ws.addEventListener("open", () => { if (socket === ws) { $("#socketStatus").textContent = "Live"; $("#socketStatus").classList.add("online"); connection.textContent = "Live connection established."; } });
     ws.addEventListener("message", (event) => {
       if (socket !== ws || activeConversation?.id !== conversationId) return;
-      try { const data = JSON.parse(event.data); if (data.type === "message") renderMessage(data.message); }
+      try { const data = JSON.parse(event.data); if (data.type === "message") renderMessage(data.message); else if (data.type?.startsWith("call_")) handleCallSignal(data); }
       catch { connection.textContent = "Received an invalid message event."; }
     });
     ws.addEventListener("close", () => {
@@ -174,6 +178,81 @@
       $("#waveAiStatus").textContent = "Wave AI request failed.";
     } finally { $("#waveAiSend").disabled = false; $("#waveAiInput").focus(); }
   });
+
+  function sendCallSignal(type, extra = {}) {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type, call_id: callId, target_user_id: callPeerId, ...extra }));
+  }
+  async function preparePeer(media) {
+    callPeer = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+    callPeer.onicecandidate = (event) => {
+      if (event.candidate) sendCallSignal("call_ice", { candidate: event.candidate.candidate, sdp_mid: event.candidate.sdpMid || "", sdp_mline_index: event.candidate.sdpMLineIndex ?? 0 });
+    };
+    callPeer.ontrack = (event) => { $("#remoteVideo").srcObject = event.streams[0]; $("#callStatus").textContent = "Connected"; };
+    callPeer.onconnectionstatechange = () => {
+      if (callPeer && ["failed", "disconnected"].includes(callPeer.connectionState)) $("#callStatus").textContent = "Connection interrupted. A TURN relay may be required on this network.";
+    };
+    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: media === "video" });
+    localStream.getTracks().forEach(track => callPeer.addTrack(track, localStream));
+    $("#localVideo").srcObject = localStream;
+    $("#localVideo").hidden = media !== "video";
+    $("#remoteVideo").hidden = media !== "video";
+    $("#callTitle").textContent = media === "video" ? "Video call" : "Voice call";
+    $("#callDialog").showModal();
+  }
+  async function startCall(media) {
+    if (!activeConversation || activeConversation.kind !== "direct" || !socket || socket.readyState !== WebSocket.OPEN) {
+      connection.textContent = "Open a direct chat and wait for Live before calling."; return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || !window.RTCPeerConnection) {
+      connection.textContent = "Calls need a supported browser and a secure HTTPS connection."; return;
+    }
+    try {
+      const detail = await request("/conversations/" + encodeURIComponent(activeConversation.id));
+      callPeerId = detail.members.find(member => member.id !== me.id)?.id;
+      if (!callPeerId) throw new Error("The other member could not be found.");
+      callId = crypto.randomUUID(); pendingIce = [];
+      await preparePeer(media);
+      const offer = await callPeer.createOffer(); await callPeer.setLocalDescription(offer);
+      sendCallSignal("call_offer", { sdp: JSON.stringify(callPeer.localDescription), media });
+      $("#callStatus").textContent = "Calling…";
+    } catch (error) { endCall(false); connection.textContent = error.message || "Could not start call."; }
+  }
+  async function handleCallSignal(data) {
+    if (data.from_user_id === me?.id || (data.target_user_id && data.target_user_id !== me?.id)) return;
+    try {
+      if (data.type === "call_offer") {
+        if (callPeer) return;
+        callPeerId = data.from_user_id; callId = data.call_id; pendingIce = [];
+        await preparePeer(data.media === "video" ? "video" : "voice");
+        await callPeer.setRemoteDescription(JSON.parse(data.sdp));
+        for (const candidate of pendingIce) await callPeer.addIceCandidate(candidate);
+        pendingIce = [];
+        const answer = await callPeer.createAnswer(); await callPeer.setLocalDescription(answer);
+        sendCallSignal("call_answer", { target_user_id: callPeerId, sdp: JSON.stringify(callPeer.localDescription) });
+        $("#callStatus").textContent = "Answering…";
+      } else if (data.call_id === callId && data.type === "call_answer" && callPeer) {
+        await callPeer.setRemoteDescription(JSON.parse(data.sdp));
+        for (const candidate of pendingIce) await callPeer.addIceCandidate(candidate);
+        pendingIce = [];
+        $("#callStatus").textContent = "Connecting…";
+      } else if (data.call_id === callId && data.type === "call_ice" && callPeer) {
+        const candidate = { candidate: data.candidate, sdpMid: data.sdp_mid || null, sdpMLineIndex: Number(data.sdp_mline_index || 0) };
+        if (callPeer.remoteDescription) await callPeer.addIceCandidate(candidate); else pendingIce.push(candidate);
+      } else if (data.call_id === callId && data.type === "call_end") endCall(false);
+    } catch (error) { $("#callStatus").textContent = "Call setup failed: " + (error.message || "unknown error"); }
+  }
+  function endCall(notify = true) {
+    if (notify && callPeer) sendCallSignal("call_end");
+    if (callPeer) { callPeer.ontrack = null; callPeer.close(); }
+    if (localStream) localStream.getTracks().forEach(track => track.stop());
+    callPeer = null; callPeerId = null; callId = null; localStream = null; pendingIce = [];
+    $("#localVideo").srcObject = null; $("#remoteVideo").srcObject = null;
+    if ($("#callDialog").open) $("#callDialog").close();
+  }
+  $("#voiceCall").addEventListener("click", () => startCall("voice"));
+  $("#videoCall").addEventListener("click", () => startCall("video"));
+  $("#hangupCall").addEventListener("click", () => endCall(true));
+
   $("#composer").addEventListener("submit", async (event) => {
     event.preventDefault();
     const body = input.value.trim();
