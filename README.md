@@ -14,6 +14,9 @@ Neon-dark messaging app for Android and Web.
 - FastAPI health endpoint and temporary in-memory WebSocket demo
 - SQLite migration runner and user accounts
 - Registration, login, authenticated profile read/update endpoints
+- Persistent direct and group conversations in SQLite
+- Membership-checked conversation and message APIs
+- Authenticated conversation WebSockets, message history, typing/read events and reactions
 - Automated API tests and GitHub Actions syntax/test checks
 
 ## Run the backend
@@ -48,6 +51,13 @@ The SQLite database defaults to `backend/chatwave.db`. Migrations in `backend/ap
 - `POST /auth/login` — JSON: `email`, `password`; returns a bearer access token.
 - `GET /users/me` — authenticated profile read.
 - `PATCH /users/me` — authenticated profile update; supports `display_name`, `bio`, and `avatar_url`.
+- `POST /conversations` — create a direct or group conversation (body: `kind`, `member_ids`, optional `title`).
+- `GET /conversations` and `GET /conversations/{id}` — list/read conversations you belong to.
+- `GET /conversations/{id}/messages` — paginated message history (`before`, `limit`).
+- `POST /conversations/{id}/messages` — persist a text or media-reference message.
+- `POST /messages/{id}/reactions` — add a reaction.
+- `DELETE /messages/{id}` — delete your own message.
+- `WS /ws/conversations/{id}?token=ACCESS_TOKEN` — authenticated live typing/read events and message broadcasts; use `wss://` in production.
 - `GET /health` — service health.
 
 Passwords must be 12–128 characters. Passwords are hashed with Argon2; the API never returns password hashes. Access tokens expire after 30 minutes by default. Configure with `CHATWAVE_ACCESS_TOKEN_MINUTES`.
@@ -71,15 +81,17 @@ python -m pytest -q
 ## Security notes
 - Set a strong, private `CHATWAVE_SECRET_KEY`; production mode refuses to start without it.
 - Configure `CHATWAVE_CORS_ORIGINS` to the exact deployed web origins.
-- The current WebSocket room demo is still unauthenticated, in-memory, and not private. Do not use it for real messages.
+- Conversation membership is checked on REST and WebSocket access. Live WebSocket fan-out is currently process-local; use a shared pub/sub layer before running multiple API workers. WebSocket access tokens are short-lived and must only be sent over TLS in production.
 - Add HTTPS, rate limiting, abuse controls, secret management, backups, and security review before public deployment.
-- End-to-end encryption, persistent chat messages, media storage, push notifications, and WebRTC calls are not implemented yet. JWT authentication alone is not end-to-end encryption.
+- Message text is currently stored as server-readable content. End-to-end encryption is NOT implemented; do not use this for sensitive private communication yet.
+- Media message types are metadata only; upload storage, virus scanning and signed download URLs still need implementation.
+- Push delivery, stories, production presence, WebRTC call infrastructure and audited per-device E2EE are still outstanding.
 
 ## Roadmap
-1. Authentication, profiles and device sessions (Phase 2 foundation)
-2. Persistent private/group conversations and message authorization
-3. Media uploads and voice notes
-4. Push notifications and online presence
-5. WebRTC voice/video calls
-6. Stories and reactions
-7. Audited end-to-end encryption with per-device keys
+1. Authentication and profiles — implemented
+2. Persistent private/group conversations, message history, authorization and live WebSockets — initial implementation
+3. Media uploads and voice notes — pending
+4. Push notifications and reliable multi-device presence — pending
+5. WebRTC voice/video calls — pending
+6. Stories — pending; message reactions — implemented
+7. Audited end-to-end encryption with per-device keys — pending
