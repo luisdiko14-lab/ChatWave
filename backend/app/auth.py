@@ -135,6 +135,28 @@ def update_my_profile(
 _DUMMY_PASSWORD_HASH = hash_password("chatwave-dummy-password-not-a-real-account")
 
 
+@router.get("/users")
+def list_users(
+    q: str = Query(default="", max_length=100),
+    limit: int = Query(default=30, ge=1, le=50),
+    current_user: UserProfile = Depends(get_current_user),
+    connection: sqlite3.Connection = Depends(database_connection),
+):
+    """Search the authenticated ChatWave member directory by display name or email."""
+    term = q.strip().lower()
+    if len(term) < 2:
+        return []
+    pattern = "%" + term.replace("%", "\\%").replace("_", "\\_") + "%"
+    rows = connection.execute(
+        """SELECT * FROM users
+           WHERE id != ? AND (lower(display_name) LIKE ? ESCAPE '\\'
+                              OR lower(email) LIKE ? ESCAPE '\\')
+           ORDER BY lower(display_name), lower(email) LIMIT ?""",
+        (current_user.id, pattern, pattern, limit),
+    ).fetchall()
+    return [_profile(row) for row in rows]
+
+
 @router.get("/users/search", response_model=UserProfile)
 def search_user_by_email(
     email: str = Query(min_length=3, max_length=254),
