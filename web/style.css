@@ -62,3 +62,19 @@
 .call-videos video { width:100%; min-height:160px; max-height:55vh; object-fit:cover; background:#050814; border-radius:14px; }
 #callStatus { color:#aab6d5; }
 @media(max-width:600px) { .call-videos { grid-template-columns:1fr; } .call-videos video { max-height:34vh; } }
+
+/* User directory and multi-account controls */
+.sidebar-actions{display:flex;gap:7px;align-items:center}
+.sidebar-actions .send-button{padding:9px 10px;font-size:11px;white-space:nowrap;cursor:pointer}
+.sidebar-actions .secondary-action{background:#17213a;border:1px solid #344365;color:#c9d5f2}
+.profile-actions{display:flex;gap:6px;margin-left:auto}
+.profile-actions button{cursor:pointer;padding:8px 10px}
+.directory-panel{padding:26px}
+.directory-panel h2{margin:0 0 8px}
+.directory-panel>input{width:100%;margin-top:18px;padding:13px 14px;border:1px solid #303c5a;border-radius:12px;background:#0a1020;color:#f4f6ff;font:inherit;outline:none}
+.directory-panel>input:focus{border-color:#8b5cf6;box-shadow:0 0 0 3px #8b5cf622}
+.users-results{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;margin-top:12px}
+.directory-user{width:100%;display:flex;flex-direction:column;gap:4px;text-align:left;padding:12px 14px;border:1px solid #2a3653;border-radius:12px;background:#141d32;color:#f4f6ff;cursor:pointer}
+.directory-user:hover{border-color:#8064dc;background:#211b43}
+.directory-user small{font-size:11px;color:#94a3c2}
+@media(max-width:680px){.sidebar-actions{display:none}.profile-actions{display:none}}
