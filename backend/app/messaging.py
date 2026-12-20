@@ -273,6 +273,21 @@ async def conversation_socket(websocket: WebSocket, conversation_id: str, token:
                 continue
             if event.get("type") == "typing":
                 await broadcast(conversation_id, {"type": "typing", "user_id": user_id, "active": bool(event.get("active"))})
+            elif event.get("type") in {"call_offer", "call_answer", "call_ice", "call_end"}:
+                # WebRTC signalling is relayed only to members of this conversation.
+                target = event.get("target_user_id")
+                if target is not None and (not isinstance(target, str) or not connection.execute(
+                    "SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=?",
+                    (conversation_id, target),
+                ).fetchone()):
+                    continue
+                signal = {"type": event.get("type"), "from_user_id": user_id, "target_user_id": target,
+                          "call_id": str(event.get("call_id", ""))[:80]}
+                for field in ("sdp", "candidate", "sdp_mid", "sdp_mline_index", "media"):
+                    value = event.get(field)
+                    if isinstance(value, (str, int)) and len(str(value)) <= 20000:
+                        signal[field] = value
+                await broadcast(conversation_id, signal)
             elif event.get("type") == "read":
                 message_id = event.get("message_id")
                 if isinstance(message_id, str):
