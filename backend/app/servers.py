@@ -178,6 +178,16 @@ def create_bot(body: BotCreate, user: UserProfile = Depends(get_current_user), d
     return {"id":bot_id,"name":body.name.strip(),"description":body.description.strip(),"token":token,"warning":"Copy this token now. It will not be shown again."}
 
 
+@router.get("/bot/list")
+def list_bots(user: UserProfile = Depends(get_current_user), db: sqlite3.Connection = Depends(database_connection)):
+    """List bots owned by the authenticated user without exposing token hashes."""
+    rows = db.execute(
+        "SELECT id,name,description,permissions,created_at,updated_at FROM server_bots WHERE owner_id=? ORDER BY created_at DESC",
+        (user.id,),
+    ).fetchall()
+    return [{**dict(row), "permissions": json.loads(row["permissions"] or "[]")} for row in rows]
+
+
 @router.patch("/bot/edit")
 def edit_bot(bot_id: str = Query(...), body: BotUpdate = None, user: UserProfile = Depends(get_current_user), db: sqlite3.Connection = Depends(database_connection)):
     bot = db.execute("SELECT * FROM server_bots WHERE id=? AND owner_id=?", (bot_id,user.id)).fetchone()
