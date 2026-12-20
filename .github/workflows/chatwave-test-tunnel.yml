@@ -57,7 +57,7 @@ jobs:
                   proxy_set_header Host $host;
                   proxy_read_timeout 7200s;
               }
-              location ~ ^/(auth|users|conversations|messages|health|ai)(/|$) {
+              location ~ ^/(auth|users|conversations|messages|health|ai|servers|bot)(/|$) {
                   proxy_pass http://127.0.0.1:8000;
                   proxy_set_header Host $host;
                   proxy_set_header X-Forwarded-Proto $scheme;
