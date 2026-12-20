@@ -58,6 +58,7 @@ The SQLite database defaults to `backend/chatwave.db`. Migrations in `backend/ap
 - `POST /messages/{id}/reactions` — add a reaction.
 - `DELETE /messages/{id}` — delete your own message.
 - `WS /ws/conversations/{id}?token=ACCESS_TOKEN` — authenticated live typing/read events and message broadcasts; use `wss://` in production.
+- `POST /ai/chat` — authenticated Wave AI chat using Groq `openai/gpt-oss-20b` (server-side `GROQ_SECRET`).
 - `GET /health` — service health.
 
 Passwords must be 12–128 characters. Passwords are hashed with Argon2; the API never returns password hashes. Access tokens expire after 30 minutes by default. Configure with `CHATWAVE_ACCESS_TOKEN_MINUTES`.
@@ -110,3 +111,10 @@ To start a temporary public preview:
 The preview serves the web client and proxies REST API, health checks and WebSocket traffic to FastAPI through one HTTPS tunnel. It is password-protected and the workflow keeps it alive for up to three hours. The tunnel closes when the job ends; tunnl.gg free tunnels also have service-side lifetime and idle limits. A `TUNNLGG_PREVIEW_PASSWORD` repository Actions secret can be configured to reuse a password; otherwise a random password is generated for each run.
 
 This is a temporary development preview, not a production deployment. Do not put real user data in it. GitHub Actions logs contain the temporary preview credentials, so share the run logs only with trusted testers.
+
+## Wave AI
+Wave AI is available to signed-in users from the web chat header. It sends the last 20 turns to the FastAPI backend, which calls Groq using the `openai/gpt-oss-20b` model. The Groq credential is never sent to the browser.
+
+For local development, set `GROQ_SECRET` in the backend process environment. For the temporary GitHub Actions preview, add a repository Actions secret named `GROQ_SECRET` under **Settings → Secrets and variables → Actions**. If it is missing, Wave AI returns a clear configuration error; ordinary messaging continues to work.
+
+Groq model/API reference: https://console.groq.com/docs/reasoning
