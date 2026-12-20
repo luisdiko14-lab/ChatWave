@@ -9,9 +9,9 @@
 <main class="app-shell">
   <aside class="sidebar">
     <div class="brand"><span class="brand-mark">〰</span><span>ChatWave</span></div>
-    <div class="sidebar-tools"><p class="eyebrow">YOUR CONVERSATIONS</p><button id="newChat" class="send-button">＋ New chat</button></div>
+    <div class="sidebar-tools"><p class="eyebrow">YOUR CONVERSATIONS</p><div class="sidebar-actions"><button id="usersOpen" class="send-button secondary-action" type="button">Users</button><button id="newChat" class="send-button" type="button">＋ New chat</button></div></div>
     <div id="conversationList" class="conversation-list"><p class="sidebar-note">Sign in to load your conversations.</p></div>
-    <div class="profile"><span class="avatar cyan" id="profileAvatar">?</span><span><b id="profileName">Not signed in</b><small id="profileEmail">Create an account or sign in</small></span><button id="logout" class="icon-button" hidden>↪</button></div>
+    <div class="profile"><span class="avatar cyan" id="profileAvatar">?</span><span><b id="profileName">Not signed in</b><small id="profileEmail">Create an account or sign in</small></span><div class="profile-actions"><button id="switchAccount" class="icon-button" type="button" hidden title="Switch account">⇄</button><button id="logout" class="icon-button" type="button" hidden title="Sign out">↪</button></div></div>
   </aside>
   <section class="chat-panel">
     <section id="authPanel" class="auth-panel">
@@ -43,6 +43,8 @@
     <p id="waveAiStatus" class="wave-ai-status" role="status">Your AI conversation is private to this signed-in session.</p>
   </section>
 </dialog>
+<dialog id="usersDialog" class="new-chat-dialog"><section class="directory-panel"><h2>ChatWave users</h2><p class="subline">Search members by name or email, then start a direct chat.</p><input id="userSearchInput" type="search" maxlength="100" placeholder="Search users…" autocomplete="off"><p id="usersStatus" class="subline" role="status">Type at least 2 characters.</p><div id="usersResults" class="users-results"></div><div class="dialog-actions"><button id="closeUsers" class="icon-button" type="button">Close</button></div></section></dialog>
+<dialog id="accountsDialog" class="new-chat-dialog"><section class="directory-panel"><h2>Switch account</h2><p class="subline">Choose a saved account or add another account.</p><div id="savedAccounts" class="users-results"></div><div class="dialog-actions"><button id="addAccount" class="icon-button" type="button">＋ Add account</button><button id="closeAccounts" class="icon-button" type="button">Close</button></div></section></dialog>
 <dialog id="newChatDialog" class="new-chat-dialog"><form id="newChatForm" method="dialog"><h2>Start a conversation</h2><p class="subline">Enter the exact email address of the person you want to message.</p><label>Email address<input id="recipientEmail" type="email" required></label><p id="newChatError" class="error-message" role="alert"></p><div class="dialog-actions"><button id="cancelNewChat" class="icon-button" type="button">Cancel</button><button class="send-button" type="submit">Start chat</button></div></form></dialog>
 <dialog id="callDialog" class="call-dialog"><section><header><h2 id="callTitle">ChatWave call</h2><button id="hangupCall" class="icon-button" type="button">End call</button></header><div class="call-videos"><video id="remoteVideo" autoplay playsinline></video><video id="localVideo" autoplay muted playsinline></video></div><p id="callStatus" role="status">Connecting…</p></section></dialog>
 <script src="app.js"></script>
