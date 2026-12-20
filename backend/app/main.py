@@ -8,6 +8,7 @@ from .auth import router as auth_router
 from .ai import router as ai_router
 from .db import init_db
 from .messaging import router as messaging_router
+from .servers import router as servers_router
 
 
 @asynccontextmanager
@@ -35,8 +36,9 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(ai_router)
 app.include_router(messaging_router)
+app.include_router(servers_router)
 
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "chatwave-api", "version": "0.3.0"}
+    return {"status": "ok", "service": "chatwave-api", "version": "0.5.0"}
