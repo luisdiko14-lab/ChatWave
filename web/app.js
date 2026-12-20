@@ -56,6 +56,7 @@
     $("#accountsDialog").showModal();
   }
   $("#switchAccount").addEventListener("click", showAccountChooser);
+  $("#switchAccountTop").addEventListener("click", showAccountChooser);
   $("#closeAccounts").addEventListener("click", () => $("#accountsDialog").close());
   $("#addAccount").addEventListener("click", () => {
     $("#accountsDialog").close();
@@ -65,7 +66,7 @@
     clearTimeout(reconnectTimer);
     localStorage.removeItem("chatwave_token");
     authPanel.hidden = false; chatView.hidden = true;
-    $("#logout").hidden = true; $("#switchAccount").hidden = true; $("#waveAiOpen").hidden = true;
+    $("#logout").hidden = true; $("#switchAccount").hidden = true; $("#switchAccountTop").hidden = true; $("#waveAiOpen").hidden = true;
     setAuthMode(false); $("#authEmail").value = ""; $("#authPassword").value = "";
     $("#authError").textContent = "Sign in to another account, or create a new one.";
   });
@@ -100,7 +101,7 @@
     if (socket) { socket.close(); socket = null; }
     clearTimeout(reconnectTimer);
     authPanel.hidden = false; chatView.hidden = true;
-    $("#logout").hidden = true; $("#switchAccount").hidden = true; $("#waveAiOpen").hidden = true;
+    $("#logout").hidden = true; $("#switchAccount").hidden = true; $("#switchAccountTop").hidden = true; $("#waveAiOpen").hidden = true;
     $("#profileName").textContent = "Not signed in";
     $("#profileEmail").textContent = "Create an account or sign in";
     if (show) setAuthMode(false);
@@ -113,7 +114,9 @@
   $("#mobileNewChat").addEventListener("click", showNewChatDialog);
   $("#cancelNewChat").addEventListener("click", () => $("#newChatDialog").close());
 
-  $("#usersOpen").addEventListener("click", () => { $("#userSearchInput").value = ""; $("#usersResults").replaceChildren(); $("#usersStatus").textContent = "Type at least 2 characters."; $("#usersDialog").showModal(); $("#userSearchInput").focus(); });
+  const openUsersDirectory = () => { $("#userSearchInput").value = ""; $("#usersResults").replaceChildren(); $("#usersStatus").textContent = "Type at least 2 characters."; $("#usersDialog").showModal(); $("#userSearchInput").focus(); };
+  $("#usersOpen").addEventListener("click", openUsersDirectory);
+  $("#usersOpenTop").addEventListener("click", openUsersDirectory);
   $("#closeUsers").addEventListener("click", () => $("#usersDialog").close());
   let userSearchTimer = null;
   $("#userSearchInput").addEventListener("input", () => {
@@ -146,7 +149,7 @@
   });
 
   async function enterChat() {
-    authPanel.hidden = true; chatView.hidden = false; $("#logout").hidden = false; $("#switchAccount").hidden = false; $("#waveAiOpen").hidden = false;
+    authPanel.hidden = true; chatView.hidden = false; $("#logout").hidden = false; $("#switchAccount").hidden = false; $("#switchAccountTop").hidden = false; $("#waveAiOpen").hidden = false;
     $("#profileName").textContent = me.display_name;
     $("#profileEmail").textContent = me.email;
     $("#profileAvatar").textContent = me.display_name.slice(0, 1).toUpperCase();
