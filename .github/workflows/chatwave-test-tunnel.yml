@@ -89,7 +89,7 @@ jobs:
       - name: Start ChatWave API
         env:
           CHATWAVE_SECRET_KEY: \${{ secrets.CHATWAVE_SECRET_KEY || 'temporary-preview-only-secret-change-me' }}
-          CHATWAVE_DB_PATH: /tmp/chatwave-preview.sqlite3
+          CHATWAVE_DATABASE_PATH: /tmp/chatwave-preview.sqlite3
         run: |
           cd backend
           nohup uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/chatwave-api.log 2>&1 &
