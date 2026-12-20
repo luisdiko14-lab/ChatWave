@@ -334,6 +334,93 @@
   $("#videoCall").addEventListener("click", () => startCall("video"));
   $("#hangupCall").addEventListener("click", () => endCall(true));
 
+
+  const serverPermissions = ["view_channels","read_messages","send_messages","manage_channels","manage_roles","manage_members","manage_server","connect_voice","speak"];
+  let selectedServer = null, selectedBot = null, workspaceAction = null;
+  function openWorkspaceForm(title, label, placeholder, callback) {
+    workspaceAction = callback;
+    $("#simpleWorkspaceTitle").textContent = title;
+    const field = document.createElement("input"); field.required = true; field.maxLength = 500; field.placeholder = placeholder || "";
+    $("#simpleWorkspaceLabel").replaceChildren(document.createTextNode(label), field);
+    $("#simpleWorkspaceError").textContent = "";
+    $("#simpleWorkspaceDialog").showModal(); field.focus();
+  }
+  $("#cancelSimpleWorkspace").addEventListener("click", () => $("#simpleWorkspaceDialog").close());
+  $("#simpleWorkspaceForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    try { await workspaceAction?.($("#simpleWorkspaceLabel input").value.trim()); $("#simpleWorkspaceDialog").close(); }
+    catch (error) { $("#simpleWorkspaceError").textContent = error.message; }
+  });
+  async function showServers() {
+    $("#serversDialog").showModal(); $("#serverList").replaceChildren(); $("#serverEmpty").hidden = false; $("#serverDetails").hidden = true;
+    try {
+      const servers = await request("/servers");
+      if (!servers.length) { const p=document.createElement("p"); p.className="workspace-hint"; p.textContent="No servers yet. Create one to start a community."; $("#serverList").append(p); }
+      for (const server of servers) {
+        const b=document.createElement("button"); b.type="button"; b.className="workspace-item"; b.textContent=server.name+" · "+server.member_count+" members";
+        b.addEventListener("click",()=>loadServer(server.id)); $("#serverList").append(b);
+      }
+      const select=$("#botInstallServer"); select.replaceChildren();
+      for (const server of servers) { const option=document.createElement("option"); option.value=server.id; option.textContent=server.name; select.append(option); }
+    } catch(error) { const p=document.createElement("p"); p.className="workspace-hint"; p.textContent=error.message; $("#serverList").append(p); }
+  }
+  async function loadServer(id) {
+    try {
+      const [server,members]=await Promise.all([request("/servers/"+encodeURIComponent(id)),request("/servers/"+encodeURIComponent(id)+"/members")]);
+      selectedServer=server;
+      $("#serverEmpty").hidden=true; $("#serverDetails").hidden=false;
+      $("#serverName").textContent=server.name; $("#serverDescription").textContent=server.description||"No description";
+      const channels=$("#serverChannels"); channels.replaceChildren();
+      for(const ch of server.channels){const item=document.createElement("div");item.className="workspace-item";item.textContent=(ch.kind==="voice"?"◖ ":"# ")+ch.name+(ch.topic?" — "+ch.topic:"");channels.append(item);}
+      const memberList=$("#serverMembers");memberList.replaceChildren();
+      for(const member of members){const item=document.createElement("div");item.className="workspace-item";item.textContent=member.nickname||member.display_name;memberList.append(item);}
+      const roles=$("#serverRoles");roles.replaceChildren();
+      for(const role of server.roles){const item=document.createElement("div");item.className="workspace-item";item.textContent=role.name+" · "+role.permissions.length+" permissions";roles.append(item);}
+    } catch(error) { $("#serverEmpty").hidden=false; $("#serverEmpty").textContent=error.message; $("#serverDetails").hidden=true; }
+  }
+  $("#createServer").addEventListener("click",()=>openWorkspaceForm("Create server","Server name","My community",async name=>{
+    const server=await request("/servers",{method:"POST",body:JSON.stringify({name,description:""})}); await showServers(); await loadServer(server.id);
+  }));
+  $("#editServer").addEventListener("click",()=>{if(!selectedServer)return;openWorkspaceForm("Edit server","New server name",selectedServer.name,async name=>{
+    selectedServer=await request("/servers/"+encodeURIComponent(selectedServer.id),{method:"PATCH",body:JSON.stringify({name})});await showServers();await loadServer(selectedServer.id);
+  });});
+  $("#createChannel").addEventListener("click",()=>{if(!selectedServer)return;openWorkspaceForm("Add channel","Channel name","general-chat",async name=>{
+    await request("/servers/"+encodeURIComponent(selectedServer.id)+"/channels",{method:"POST",body:JSON.stringify({name,kind:"text"})});await loadServer(selectedServer.id);
+  });});
+  $("#createRole").addEventListener("click",()=>{if(!selectedServer)return;openWorkspaceForm("Add role","Role name","Moderator",async name=>{
+    await request("/servers/"+encodeURIComponent(selectedServer.id)+"/roles",{method:"POST",body:JSON.stringify({name,permissions:["view_channels","read_messages","send_messages"]})});await loadServer(selectedServer.id);
+  });});
+  async function showBots() {
+    $("#botsDialog").showModal(); $("#botList").replaceChildren(); $("#botEmpty").hidden=false; $("#botDetails").hidden=true;
+    try {
+      const bots=await request("/bot/list");
+      if(!bots.length){const p=document.createElement("p");p.className="workspace-hint";p.textContent="No bots yet. Create one to get started.";$("#botList").append(p);}
+      for(const bot of bots){const b=document.createElement("button");b.type="button";b.className="workspace-item";b.textContent=bot.name;b.addEventListener("click",()=>selectBot(bot));$("#botList").append(b);}
+      const servers=await request("/servers");const select=$("#botInstallServer");select.replaceChildren();
+      for(const server of servers){const o=document.createElement("option");o.value=server.id;o.textContent=server.name;select.append(o);}
+    } catch(error){const p=document.createElement("p");p.className="workspace-hint";p.textContent=error.message;$("#botList").append(p);}
+  }
+  function selectBot(bot) {
+    selectedBot=bot;$("#botEmpty").hidden=true;$("#botDetails").hidden=false;
+    $("#botName").textContent=bot.name;$("#botDescription").textContent=bot.description||"";
+    $("#botEditName").value=bot.name;$("#botEditDescription").value=bot.description||"";
+    const box=$("#botPermissions");box.replaceChildren();
+    for(const permission of serverPermissions){const label=document.createElement("label");label.className="permission-option";const input=document.createElement("input");input.type="checkbox";input.value=permission;input.checked=bot.permissions.includes(permission);label.append(input,document.createTextNode(permission.replaceAll("_"," ")));box.append(label);}
+    $("#botStatus").textContent="";
+  }
+  $("#createBot").addEventListener("click",()=>openWorkspaceForm("Create bot","Bot name","ChatWave helper",async name=>{
+    const bot=await request("/bot/create",{method:"POST",body:JSON.stringify({name,description:""})});
+    await showBots();selectBot(bot);$("#botStatus").textContent="Copy this bot token now. It is shown only once: "+bot.token;
+  }));
+  $("#saveBot").addEventListener("click",async()=>{if(!selectedBot)return;try{const updated=await request("/bot/edit?bot_id="+encodeURIComponent(selectedBot.id),{method:"PATCH",body:JSON.stringify({name:$("#botEditName").value.trim(),description:$("#botEditDescription").value.trim()})});selectedBot={...selectedBot,...updated};selectBot(selectedBot);$("#botStatus").textContent="Bot profile saved.";}catch(error){$("#botStatus").textContent=error.message;}});
+  $("#saveBotPermissions").addEventListener("click",async()=>{if(!selectedBot)return;try{const permissions=[...$("#botPermissions").querySelectorAll("input:checked")].map(x=>x.value);const result=await request("/bot/add/"+encodeURIComponent(selectedBot.id)+"/permissions",{method:"PUT",body:JSON.stringify({permissions})});selectedBot.permissions=result.permissions;selectBot(selectedBot);$("#botStatus").textContent="Permissions saved.";}catch(error){$("#botStatus").textContent=error.message;}});
+  $("#installBot").addEventListener("click",async()=>{if(!selectedBot)return;const serverId=$("#botInstallServer").value;if(!serverId){$("#botStatus").textContent="Create a server first.";return;}try{await request("/servers/"+encodeURIComponent(serverId)+"/bots/"+encodeURIComponent(selectedBot.id),{method:"POST"});$("#botStatus").textContent="Bot installed in the selected server.";}catch(error){$("#botStatus").textContent=error.message;}});
+  $("#closeServers").addEventListener("click",()=>$("#serversDialog").close());
+  $("#closeBots").addEventListener("click",()=>$("#botsDialog").close());
+  $("#serversTab").addEventListener("click",showServers);$("#serversTabTop").addEventListener("click",showServers);
+  $("#botsTab").addEventListener("click",showBots);$("#botsTabTop").addEventListener("click",showBots);
+  $("#chatsTab").addEventListener("click",()=>{$("#serversDialog").close();$("#botsDialog").close();});
+
   $("#composer").addEventListener("submit", async (event) => {
     event.preventDefault();
     const body = input.value.trim();
