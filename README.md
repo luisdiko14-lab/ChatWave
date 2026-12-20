@@ -58,6 +58,7 @@ The SQLite database defaults to `backend/chatwave.db`. Migrations in `backend/ap
 - `POST /messages/{id}/reactions` — add a reaction.
 - `DELETE /messages/{id}` — delete your own message.
 - `WS /ws/conversations/{id}?token=ACCESS_TOKEN` — authenticated live typing/read events and message broadcasts; use `wss://` in production.
+- `GET /ai/status` — safe diagnostic showing whether `GROQ_SECRET` is configured (never returns the key).
 - `POST /ai/chat` — authenticated Wave AI chat using Groq `openai/gpt-oss-20b` (server-side `GROQ_SECRET`).
 - `POST /servers`, `GET /servers`, `GET /servers/{id}`, `PATCH /servers/{id}` — create, list, inspect and configure servers.
 - `GET /servers/{id}/members`, `POST /servers/{id}/members/{user_id}` — list members and add existing ChatWave users (owner-only).
