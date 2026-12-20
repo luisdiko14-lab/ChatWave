@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .auth import router as auth_router
+from .ai import router as ai_router
 from .db import init_db
 from .messaging import router as messaging_router
 
@@ -15,7 +16,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="ChatWave API", version="0.3.0", lifespan=lifespan)
+app = FastAPI(title="ChatWave API", version="0.4.0", lifespan=lifespan)
 allowed_origins = [
     origin.strip()
     for origin in os.getenv(
@@ -32,6 +33,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 app.include_router(auth_router)
+app.include_router(ai_router)
 app.include_router(messaging_router)
 
 
