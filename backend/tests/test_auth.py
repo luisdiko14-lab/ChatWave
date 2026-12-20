@@ -73,3 +73,70 @@ def test_password_policy(client):
         "email": "weak@example.com", "password": "short", "display_name": "Weak"
     })
     assert weak.status_code == 422
+
+
+
+def create_account(client, email, display_name):
+    response = client.post("/auth/register", json={
+        "email": email,
+        "password": "a-very-long-test-password",
+        "display_name": display_name,
+    })
+    assert response.status_code == 201
+    data = response.json()
+    return data["user"]["id"], {"Authorization": f"Bearer {data['access_token']}"}
+
+
+def test_persistent_direct_chat_messages_and_reactions(client):
+    first_id, first_headers = create_account(client, "first@example.com", "First")
+    second_id, second_headers = create_account(client, "second@example.com", "Second")
+
+    created = client.post("/conversations", headers=first_headers, json={
+        "kind": "direct",
+        "member_ids": [second_id],
+    })
+    assert created.status_code == 201
+    conversation_id = created.json()["id"]
+    assert created.json()["member_count"] == 2
+
+    # Direct conversations are reused instead of duplicated.
+    again = client.post("/conversations", headers=first_headers, json={
+        "kind": "direct",
+        "member_ids": [second_id],
+    })
+    assert again.status_code == 200
+    assert again.json()["id"] == conversation_id
+
+    sent = client.post(f"/conversations/{conversation_id}/messages",
+        headers=first_headers, json={"body": "Hello from ChatWave"})
+    assert sent.status_code == 201
+    message_id = sent.json()["id"]
+
+    history = client.get(f"/conversations/{conversation_id}/messages", headers=second_headers)
+    assert history.status_code == 200
+    assert history.json()[0]["body"] == "Hello from ChatWave"
+    assert history.json()[0]["sender_id"] == first_id
+
+    reaction = client.post(f"/messages/{message_id}/reactions",
+        headers=second_headers, json={"reaction": "💜"})
+    assert reaction.status_code == 200
+    assert reaction.json()["user_id"] == second_id
+
+    listed = client.get("/conversations", headers=second_headers)
+    assert listed.status_code == 200
+    assert listed.json()[0]["id"] == conversation_id
+
+
+def test_conversation_membership_is_enforced(client):
+    _, first_headers = create_account(client, "owner@example.com", "Owner")
+    second_id, second_headers = create_account(client, "member@example.com", "Member")
+    outsider_id, outsider_headers = create_account(client, "outsider@example.com", "Outsider")
+
+    created = client.post("/conversations", headers=first_headers, json={
+        "kind": "group", "title": "Private group", "member_ids": [second_id]
+    })
+    conversation_id = created.json()["id"]
+    assert client.get(f"/conversations/{conversation_id}/messages", headers=outsider_headers).status_code == 404
+    assert client.post(f"/conversations/{conversation_id}/messages",
+        headers=outsider_headers, json={"body": "intrusion"}).status_code == 404
+    assert client.get(f"/conversations/{conversation_id}", headers=second_headers).status_code == 200
