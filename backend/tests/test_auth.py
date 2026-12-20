@@ -104,7 +104,7 @@ def test_persistent_direct_chat_messages_and_reactions(client):
         "kind": "direct",
         "member_ids": [second_id],
     })
-    assert again.status_code == 200
+    assert again.status_code == 201
     assert again.json()["id"] == conversation_id
 
     sent = client.post(f"/conversations/{conversation_id}/messages",
